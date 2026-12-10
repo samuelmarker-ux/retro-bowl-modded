@@ -23,7 +23,6 @@
   var MOD_SETTINGS_KEY = "jax_gameplay_mods";
   var gameplayMods = (window.JaxMods = {
     fieldGoalAimbot: false,
-    longFieldGoal: false,
     noTackles: false,
     noFumbles: false,
     noInjuries: false,
@@ -284,9 +283,6 @@
           arguments[0]._D11 = 55;
           arguments[0]._101 = 300;
         }
-        if (gameplayMods.longFieldGoal && arguments[0]) {
-          arguments[0]._101 = 600;
-        }
         return originalKick.apply(this, arguments);
       };
       window._y11.__jaxHooked = true;
@@ -321,20 +317,41 @@
         });
         applyAutoStiffArm();
       }
-      try {
+      if (gameplayMods.playerSpeedMult > 1) {
         eachFieldPlayer(function (player) {
           if (!player || !player._7j) return;
           if (!(player._lT === true || player._lT === 1)) return;
-          if (player._jaxBaseSpeed !== undefined && typeof window._Yi === "function") {
+          if (typeof window._Yi === "function") {
             try {
-              window._Yi(player._7j, "speed", player._jaxBaseSpeed);
-              if (player._jaxBaseMax !== undefined) window._Yi(player._7j, "max_speed", player._jaxBaseMax);
+              if (player._jaxBaseSpeed === undefined && typeof window._Xi === "function") {
+                player._jaxBaseSpeed = window._Xi(player._7j, "speed");
+                player._jaxBaseMax = window._Xi(player._7j, "max_speed");
+              }
+              if (player._jaxBaseSpeed !== undefined) {
+                window._Yi(player._7j, "speed", player._jaxBaseSpeed * gameplayMods.playerSpeedMult);
+              }
+              if (player._jaxBaseMax !== undefined) {
+                window._Yi(player._7j, "max_speed", player._jaxBaseMax * gameplayMods.playerSpeedMult);
+              }
             } catch (e) {}
-            delete player._jaxBaseSpeed;
-            delete player._jaxBaseMax;
           }
         });
-      } catch (e) {}
+      } else {
+        try {
+          eachFieldPlayer(function (player) {
+            if (!player || !player._7j) return;
+            if (!(player._lT === true || player._lT === 1)) return;
+            if (player._jaxBaseSpeed !== undefined && typeof window._Yi === "function") {
+              try {
+                window._Yi(player._7j, "speed", player._jaxBaseSpeed);
+                if (player._jaxBaseMax !== undefined) window._Yi(player._7j, "max_speed", player._jaxBaseMax);
+              } catch (e) {}
+              delete player._jaxBaseSpeed;
+              delete player._jaxBaseMax;
+            }
+          });
+        } catch (e) {}
+      }
     } catch (err) {}
   }
 
@@ -372,6 +389,7 @@
     dimmer.classList.add("visible");
     openBtn.classList.add("hidden");
     setGamePaused(true);
+    syncValues();
   }
 
   function closeMenu() {
@@ -394,6 +412,7 @@
       panel.classList.add("open");
       dimmer.classList.add("visible");
       setGamePaused(true);
+      syncValues();
       uiState = 2;
     } else {
       panel.classList.remove("open");
@@ -424,7 +443,7 @@
   function setSave(s) { localStorage.setItem(findSaveKey(), s); }
 
   function getField(name, fallback) {
-    var match = getSave().match(new RegExp(name + '=["\\\']([^"\\\']*)["\\\']'));
+    var match = getSave().match(new RegExp("(?:^|\\r?\\n)" + name + '=["\\\']([^"\\\']*)["\\\']'));
     return match ? match[1] : fallback;
   }
 
@@ -434,10 +453,10 @@
   }
 
   function replaceField(s, name, value) {
-    var re = new RegExp(name + '="[^"]*"', "g");
-    if (re.test(s)) return s.replace(re, name + '="' + value + '"');
-    re = new RegExp(name + "='[^']*'", "g");
-    if (re.test(s)) return s.replace(re, name + '="' + value + '"');
+    var re = new RegExp("(^|\\r?\\n)" + name + '="[^"]*"', "g");
+    if (re.test(s)) return s.replace(re, "$1" + name + '="' + value + '"');
+    re = new RegExp("(^|\\r?\\n)" + name + "='[^']*'", "g");
+    if (re.test(s)) return s.replace(re, "$1" + name + '="' + value + '"');
     if (s.indexOf("[savegame]") !== -1) return s.replace("[savegame]", "[savegame]\r\n" + name + '="' + value + '"');
     return s + "\r\n" + name + '="' + value + '"\r\n';
   }
@@ -458,6 +477,548 @@
     el.value = String(n + delta);
   }
 
+  function parseGmDsMap(hex) {
+    if (!hex || hex.length < 16) return null;
+    var bytes = new Uint8Array(hex.length / 2);
+    for (var i = 0; i < hex.length; i += 2) {
+      bytes[i >> 1] = parseInt(hex.substr(i, 2), 16);
+    }
+    var view = new DataView(bytes.buffer);
+    var magic = view.getUint32(0, true);
+    if (magic !== 0x00000193) return null;
+    var count = view.getUint32(4, true);
+    var pos = 8;
+    var entries = [];
+    var map = {};
+
+    function readItem() {
+      var type = view.getUint32(pos, true);
+      pos += 4;
+      if (type === 0) {
+        var f = view.getFloat64(pos, true);
+        pos += 8;
+        return { type: 0, val: f };
+      } else if (type === 1) {
+        var len = view.getUint32(pos, true);
+        pos += 4;
+        var str = "";
+        for (var j = 0; j < len; j++) {
+          str += String.fromCharCode(bytes[pos + j]);
+        }
+        pos += len;
+        return { type: 1, val: str };
+      }
+      return { type: type, val: 0 };
+    }
+
+    for (var c = 0; c < count; c++) {
+      var k = readItem();
+      var v = readItem();
+      entries.push({ key: k, val: v });
+      map[String(k.val)] = v.val;
+    }
+    return { entries: entries, map: map };
+  }
+
+  function serializeGmDsMap(parsed) {
+    var chunks = [];
+    function pushU32(n) {
+      var b = new Uint8Array(4);
+      new DataView(b.buffer).setUint32(0, n, true);
+      chunks.push(b);
+    }
+    function pushF64(n) {
+      var b = new Uint8Array(8);
+      new DataView(b.buffer).setFloat64(0, Number(n) || 0, true);
+      chunks.push(b);
+    }
+    function pushStr(s) {
+      s = String(s);
+      pushU32(s.length);
+      var b = new Uint8Array(s.length);
+      for (var i = 0; i < s.length; i++) b[i] = s.charCodeAt(i) & 0xff;
+      chunks.push(b);
+    }
+    pushU32(0x00000193);
+    pushU32(parsed.entries.length);
+    for (var i = 0; i < parsed.entries.length; i++) {
+      var e = parsed.entries[i];
+      pushU32(e.key.type);
+      if (e.key.type === 0) pushF64(e.key.val);
+      else pushStr(e.key.val);
+      pushU32(e.val.type);
+      if (e.val.type === 0) pushF64(e.val.val);
+      else pushStr(e.val.val);
+    }
+    var out = "";
+    for (var c = 0; c < chunks.length; c++) {
+      for (var b = 0; b < chunks[c].length; b++) {
+        var h = chunks[c][b].toString(16).toUpperCase();
+        out += h.length === 1 ? "0" + h : h;
+      }
+    }
+    return out;
+  }
+
+  function updateGmMapKey(parsed, keyName, newVal, forceType) {
+    for (var i = 0; i < parsed.entries.length; i++) {
+      if (String(parsed.entries[i].key.val) === keyName) {
+        if (forceType !== undefined) parsed.entries[i].val.type = forceType;
+        parsed.entries[i].val.val = parsed.entries[i].val.type === 0 ? (Number(newVal) || 0) : String(newVal);
+        parsed.map[keyName] = parsed.entries[i].val.val;
+        return;
+      }
+    }
+    var t = forceType !== undefined ? forceType : (typeof newVal === "number" ? 0 : 1);
+    var v = t === 0 ? (Number(newVal) || 0) : String(newVal);
+    parsed.entries.push({ key: { type: 1, val: keyName }, val: { type: t, val: v } });
+    parsed.map[keyName] = v;
+  }
+
+  function gmColorToCss(raw) {
+    var s = String(raw || "#ffffff").replace(/^[$#]/, "");
+    if (s.length === 2) s = s + s + s;
+    if (s.length < 6) s = (s + "000000").slice(0, 6);
+    return "#" + s.slice(0, 6).toLowerCase();
+  }
+
+  function cssToGmColor(hex) {
+    var s = String(hex || "#ffffff").replace(/^[$#]/, "").toLowerCase();
+    if (s.length === 3) s = s[0] + s[0] + s[1] + s[1] + s[2] + s[2];
+    if (s.length < 6) s = (s + "000000").slice(0, 6);
+    return "$" + s.slice(0, 6);
+  }
+
+  var currentTeamIdx = 0;
+  var currentKitIdx = 0;
+  var kitStore = {};
+
+  var COLOR_FIELDS = ["helmet", "logo", "shirt", "sleeve", "pants", "stripe", "socks1", "socks2"];
+  COLOR_FIELDS.forEach(function (field) {
+    var picker = document.getElementById("kc-" + field + "-p");
+    var text = document.getElementById("kc-" + field + "-t");
+    if (picker && text) {
+      picker.oninput = function () {
+        text.value = picker.value.toLowerCase();
+        saveCurrentKitToCache();
+      };
+      text.onchange = function () {
+        var clean = gmColorToCss(text.value);
+        text.value = clean;
+        picker.value = clean;
+        saveCurrentKitToCache();
+      };
+    }
+  });
+
+  var ezPicker = document.getElementById("te-endzone-p");
+  var ezText = document.getElementById("te-endzone-t");
+  if (ezPicker && ezText) {
+    ezPicker.oninput = function () { ezText.value = ezPicker.value.toLowerCase(); };
+    ezText.onchange = function () {
+      var clean = gmColorToCss(ezText.value);
+      ezText.value = clean;
+      ezPicker.value = clean;
+    };
+  }
+
+  function getKitCacheKey(teamIdx, kitIdx) {
+    return "jax_kit_" + teamIdx + "_" + kitIdx;
+  }
+
+  function saveCurrentKitToCache() {
+    var obj = {};
+    COLOR_FIELDS.forEach(function (f) {
+      obj[f] = document.getElementById("kc-" + f + "-t").value;
+    });
+    kitStore[currentTeamIdx + "_" + currentKitIdx] = obj;
+    try { localStorage.setItem(getKitCacheKey(currentTeamIdx, currentKitIdx), JSON.stringify(obj)); } catch (e) {}
+  }
+
+  function applyKitObjToUI(obj) {
+    COLOR_FIELDS.forEach(function (f) {
+      var c = gmColorToCss(obj[f] || "#ffffff");
+      document.getElementById("kc-" + f + "-p").value = c;
+      document.getElementById("kc-" + f + "-t").value = c;
+    });
+  }
+
+  function loadKitFromTeamMap(teamIdx, kitIdx, map) {
+    var cacheKey = teamIdx + "_" + kitIdx;
+    if (kitStore[cacheKey]) {
+      applyKitObjToUI(kitStore[cacheKey]);
+      return;
+    }
+    try {
+      var saved = JSON.parse(localStorage.getItem(getKitCacheKey(teamIdx, kitIdx)) || "null");
+      if (saved) {
+        kitStore[cacheKey] = saved;
+        applyKitObjToUI(saved);
+        return;
+      }
+    } catch (e) {}
+
+    var helm = gmColorToCss(map.colhelmet || "$ffffff");
+    var shirt = gmColorToCss(map.colshirt || "$003087");
+    var pants = gmColorToCss(map.colpants || "$ffffff");
+    var tert = gmColorToCss(map.coltertiary || "$c60c30");
+
+    if (kitIdx === 1) {
+      applyKitObjToUI({ helmet: helm, logo: shirt, shirt: "#ffffff", sleeve: tert, pants: shirt, stripe: tert, socks1: shirt, socks2: "#ffffff" });
+    } else if (kitIdx === 2) {
+      applyKitObjToUI({ helmet: helm, logo: tert, shirt: tert, sleeve: shirt, pants: pants, stripe: shirt, socks1: tert, socks2: shirt });
+    } else if (kitIdx === 3) {
+      applyKitObjToUI({ helmet: shirt, logo: tert, shirt: shirt, sleeve: tert, pants: shirt, stripe: tert, socks1: shirt, socks2: tert });
+    } else {
+      applyKitObjToUI({ helmet: helm, logo: shirt, shirt: shirt, sleeve: tert, pants: pants, stripe: tert, socks1: shirt, socks2: shirt });
+    }
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll(".kit-tab"), function (btn) {
+    btn.onclick = function () {
+      saveCurrentKitToCache();
+      Array.prototype.forEach.call(document.querySelectorAll(".kit-tab"), function (b) { b.classList.remove("active"); });
+      btn.classList.add("active");
+      currentKitIdx = parseInt(btn.getAttribute("data-kit"), 10) || 0;
+      var parsed = parseGmDsMap(getField("teamlist_" + currentTeamIdx, ""));
+      loadKitFromTeamMap(currentTeamIdx, currentKitIdx, parsed ? parsed.map : {});
+    };
+  });
+
+  function populateTeamSelect() {
+    var sel = document.getElementById("te-select");
+    if (!sel) return;
+    var prev = sel.value || "0";
+    sel.innerHTML = "";
+    for (var i = 0; i < 32; i++) {
+      var parsed = parseGmDsMap(getField("teamlist_" + i, ""));
+      var tName = parsed && parsed.map.name ? parsed.map.name : ("Team " + i);
+      var opt = document.createElement("option");
+      opt.value = String(i);
+      opt.textContent = i + ": " + tName;
+      sel.appendChild(opt);
+    }
+    sel.value = prev;
+  }
+
+  function loadTeamIntoEditor(idx) {
+    currentTeamIdx = Math.max(0, Math.min(31, parseInt(idx, 10) || 0));
+    var sel = document.getElementById("te-select");
+    if (sel) sel.value = String(currentTeamIdx);
+    var parsed = parseGmDsMap(getField("teamlist_" + currentTeamIdx, ""));
+    if (!parsed) return;
+    var m = parsed.map;
+    document.getElementById("te-name").value = m.name || "";
+    document.getElementById("te-tla").value = m.tla || "";
+    document.getElementById("te-roof").value = m.roof !== undefined ? m.roof : "0";
+    document.getElementById("te-rain").value = m.rainfall !== undefined ? m.rainfall : "40";
+    document.getElementById("te-snow").value = m.snowfall !== undefined ? m.snowfall : "0";
+    document.getElementById("te-hstyle").value = m.helmet !== undefined ? m.helmet : "0";
+    document.getElementById("te-conf").value = m.conference !== undefined ? m.conference : "0";
+    document.getElementById("te-div").value = m.division !== undefined ? m.division : "0";
+    document.getElementById("te-off").value = m.offense !== undefined ? m.offense : "5";
+    document.getElementById("te-def").value = m.defense !== undefined ? m.defense : "5";
+    document.getElementById("te-wins").value = m.wins !== undefined ? m.wins : "0";
+    document.getElementById("te-losses").value = m.losses !== undefined ? m.losses : "0";
+    document.getElementById("te-ties").value = m.ties !== undefined ? m.ties : "0";
+    var ez = gmColorToCss(m.colshirt || "$0202d9");
+    document.getElementById("te-endzone-p").value = ez;
+    document.getElementById("te-endzone-t").value = ez;
+    loadKitFromTeamMap(currentTeamIdx, currentKitIdx, m);
+  }
+
+  document.getElementById("te-select").onchange = function () {
+    loadTeamIntoEditor(this.value);
+  };
+
+  document.getElementById("te-load-mine").onclick = function () {
+    var myId = parseInt(getField("myteam_id", "0"), 10) || 0;
+    loadTeamIntoEditor(myId);
+  };
+
+  document.getElementById("te-roof-tgl").onclick = function () {
+    var el = document.getElementById("te-roof");
+    el.value = String(((parseInt(el.value, 10) || 0) + 1) % 3);
+  };
+  document.getElementById("te-hstyle-tgl").onclick = function () {
+    var el = document.getElementById("te-hstyle");
+    el.value = String(((parseInt(el.value, 10) || 0) + 1) % 2);
+  };
+  document.getElementById("te-conf-tgl").onclick = function () {
+    var el = document.getElementById("te-conf");
+    el.value = el.value === "1" ? "0" : "1";
+  };
+  document.getElementById("te-div-plus").onclick = function () {
+    var el = document.getElementById("te-div");
+    el.value = String(Math.min(3, (parseInt(el.value, 10) || 0) + 1));
+  };
+  document.getElementById("te-div-minus").onclick = function () {
+    var el = document.getElementById("te-div");
+    el.value = String(Math.max(0, (parseInt(el.value, 10) || 0) - 1));
+  };
+
+  document.getElementById("te-copy-kits").onclick = function () {
+    saveCurrentKitToCache();
+    var src = kitStore[currentTeamIdx + "_" + currentKitIdx];
+    for (var k = 0; k < 4; k++) {
+      kitStore[currentTeamIdx + "_" + k] = Object.assign({}, src);
+      try { localStorage.setItem(getKitCacheKey(currentTeamIdx, k), JSON.stringify(src)); } catch (e) {}
+    }
+    alert("Copied current kit to Home, Away, Alt, and Rush!");
+  };
+
+  document.getElementById("te-apply").onclick = function () {
+    var s = getSave();
+    if (!s) { alert("No save yet. Start a career first."); return; }
+    var parsed = parseGmDsMap(getField("teamlist_" + currentTeamIdx, ""));
+    if (!parsed) { alert("Could not read team data."); return; }
+    saveCurrentKitToCache();
+
+    var name = document.getElementById("te-name").value.trim() || "Team";
+    var tla = document.getElementById("te-tla").value.trim().toUpperCase().slice(0, 4) || "TM";
+    updateGmMapKey(parsed, "name", name, 1);
+    updateGmMapKey(parsed, "tla", tla, 1);
+    updateGmMapKey(parsed, "colhelmet", cssToGmColor(document.getElementById("kc-helmet-t").value), 1);
+    updateGmMapKey(parsed, "colshirt", cssToGmColor(document.getElementById("kc-shirt-t").value), 1);
+    updateGmMapKey(parsed, "colpants", cssToGmColor(document.getElementById("kc-pants-t").value), 1);
+    updateGmMapKey(parsed, "coltertiary", cssToGmColor(document.getElementById("kc-stripe-t").value), 1);
+    updateGmMapKey(parsed, "roof", String(parseInt(val("te-roof"), 10) || 0), 1);
+    updateGmMapKey(parsed, "rainfall", String(parseInt(val("te-rain"), 10) || 0), 1);
+    updateGmMapKey(parsed, "snowfall", String(parseInt(val("te-snow"), 10) || 0), 1);
+    updateGmMapKey(parsed, "helmet", String(parseInt(val("te-hstyle"), 10) || 0), 1);
+    updateGmMapKey(parsed, "conference", String(Math.max(0, Math.min(1, parseInt(val("te-conf"), 10) || 0))), 1);
+    updateGmMapKey(parsed, "division", String(Math.max(0, Math.min(3, parseInt(val("te-div"), 10) || 0))), 1);
+    updateGmMapKey(parsed, "offense", parseFloat(val("te-off")) || 1, 0);
+    updateGmMapKey(parsed, "defense", parseFloat(val("te-def")) || 1, 0);
+    updateGmMapKey(parsed, "wins", parseInt(val("te-wins"), 10) || 0, 0);
+    updateGmMapKey(parsed, "losses", parseInt(val("te-losses"), 10) || 0, 0);
+    updateGmMapKey(parsed, "ties", parseInt(val("te-ties"), 10) || 0, 0);
+
+    s = replaceField(s, "teamlist_" + currentTeamIdx, serializeGmDsMap(parsed));
+    setSave(s);
+    populateTeamSelect();
+    notifyRefresh();
+  };
+
+  var NAME_PRESETS = {
+    classic: ["Buffalo", "Miami", "New England", "New York J", "Denver", "Kansas City", "Los Angeles C", "Las Vegas", "Baltimore", "Cincinnati", "Cleveland", "Pittsburgh", "Houston", "Indianapolis", "Jacksonville", "Tennessee", "Dallas", "New York G", "Philadelphia", "Washington", "Arizona", "Los Angeles R", "San Francisco", "Seattle", "Chicago", "Detroit", "Green Bay", "Minnesota", "Atlanta", "Carolina", "New Orleans", "Tampa Bay"],
+    highschool: ["Oak Ridge", "Westview", "Central High", "Riverdale", "Pinecrest", "Northside", "Eastlake", "Southport", "Lincoln Prep", "Valley Forge", "Cedar Grove", "Brookside", "Bayside", "Hillcrest", "Maple Grove", "Springdale", "Fairview", "Crestwood", "Lakeview", "Meadowbrook", "Sunnyside", "Heritage", "Liberty", "Freedom", "Jefferson", "Roosevelt", "Madison", "Hamilton", "Franklin", "Monterey", "Santa Cruz", "Visalia"],
+    college: ["Alabama", "Georgia", "Ohio State", "Michigan", "Texas", "Oklahoma", "USC", "Oregon", "LSU", "Florida", "Clemson", "Florida St", "Notre Dame", "Penn State", "Tennessee", "Auburn", "Texas A&M", "Miami FL", "Washington", "Utah", "Wisconsin", "Iowa", "Nebraska", "Colorado", "UCLA", "Stanford", "Boise State", "UCF", "TCU", "Baylor", "Ole Miss", "Kentucky"],
+    animals: ["Wolves", "Bears", "Eagles", "Lions", "Tigers", "Panthers", "Sharks", "Falcons", "Hawks", "Ravens", "Cobras", "Vipers", "Stallions", "Mustangs", "Broncos", "Bulls", "Rams", "Jaguars", "Cougars", "Bobcats", "Grizzlies", "Huskies", "Bulldogs", "Wolverines", "Badgers", "Gators", "Hornets", "Scorpions", "Raptors", "Condors", "Owls", "Foxes"],
+    weather: ["Thunder", "Lightning", "Storm", "Hurricanes", "Tornadoes", "Cyclones", "Blizzard", "Avalanche", "Tsunami", "Earthquake", "Wildfire", "Inferno", "Heatwave", "Frost", "Ice", "Glacier", "Tempest", "Monsoon", "Typhoon", "Gale", "Breeze", "Sun", "Solar", "Eclipse", "Comets", "Meteors", "Nebula", "Nova", "Quake", "Tremor", "Flood", "Drought"],
+    metro: ["NYC", "LAX", "CHI", "DFW", "HOU", "WAS", "MIA", "PHI", "ATL", "BOS", "PHX", "SFO", "RIV", "DET", "SEA", "MSP", "SAN", "TPA", "DEN", "STL", "BAL", "CLT", "ORL", "SAS", "POR", "SAC", "PIT", "LAS", "AUS", "CIN", "KCI", "CLE"],
+    retro: ["Bulldozers", "Blitz", "Crush", "Destroyers", "Enforcers", "Fury", "Gladiators", "Hammers", "Ironmen", "Juggernauts", "Knights", "Legends", "Marauders", "Outlaws", "Phantoms", "Rebels", "Sentinels", "Titans", "Valkyries", "Warriors", "Xtreme", "Zeus", "Aces", "Bandits", "Champions", "Dynasty", "Empire", "Force", "Giants", "Heroes", "Invaders", "Kings"]
+  };
+
+  function randHex() {
+    var h = Math.floor(Math.random() * 0xffffff).toString(16);
+    while (h.length < 6) h = "0" + h;
+    return "$" + h;
+  }
+
+  function makeTla(name) {
+    var clean = name.replace(/[^A-Za-z]/g, "").toUpperCase();
+    return (clean + "XXX").slice(0, 3);
+  }
+
+  function randomizeTeamInSave(s, idx, namesOnly) {
+    var parsed = parseGmDsMap(getField("teamlist_" + idx, ""));
+    if (!parsed) return s;
+    var presetKey = document.getElementById("te-preset").value || "classic";
+    var pool = NAME_PRESETS[presetKey] || NAME_PRESETS.classic;
+    var pickedName = pool[idx % pool.length];
+    if (namesOnly) {
+      pickedName = pool[Math.floor(Math.random() * pool.length)];
+    }
+    updateGmMapKey(parsed, "name", pickedName, 1);
+    updateGmMapKey(parsed, "tla", makeTla(pickedName), 1);
+    if (!namesOnly) {
+      var c1 = randHex(), c2 = randHex(), c3 = randHex();
+      updateGmMapKey(parsed, "colhelmet", c1, 1);
+      updateGmMapKey(parsed, "colshirt", c2, 1);
+      updateGmMapKey(parsed, "colpants", c3, 1);
+      updateGmMapKey(parsed, "coltertiary", c1, 1);
+      updateGmMapKey(parsed, "offense", Math.floor(Math.random() * 10) + 1, 0);
+      updateGmMapKey(parsed, "defense", Math.floor(Math.random() * 10) + 1, 0);
+    }
+    return replaceField(s, "teamlist_" + idx, serializeGmDsMap(parsed));
+  }
+
+  document.getElementById("te-rand-one").onclick = function () {
+    var s = getSave();
+    if (!s) { alert("No save yet."); return; }
+    s = randomizeTeamInSave(s, currentTeamIdx, false);
+    setSave(s);
+    populateTeamSelect();
+    loadTeamIntoEditor(currentTeamIdx);
+    notifyRefresh();
+  };
+
+  document.getElementById("te-rand-all").onclick = function () {
+    var s = getSave();
+    if (!s) { alert("No save yet."); return; }
+    for (var i = 0; i < 32; i++) s = randomizeTeamInSave(s, i, false);
+    setSave(s);
+    populateTeamSelect();
+    loadTeamIntoEditor(currentTeamIdx);
+    notifyRefresh();
+  };
+
+  document.getElementById("te-rand-names").onclick = function () {
+    var s = getSave();
+    if (!s) { alert("No save yet."); return; }
+    for (var i = 0; i < 32; i++) s = randomizeTeamInSave(s, i, true);
+    setSave(s);
+    populateTeamSelect();
+    loadTeamIntoEditor(currentTeamIdx);
+    notifyRefresh();
+  };
+
+  document.getElementById("te-reload-data").onclick = function () {
+    populateTeamSelect();
+    loadTeamIntoEditor(currentTeamIdx);
+    alert("Reloaded team data from save.");
+  };
+
+  document.getElementById("cd-apply").onclick = function () {
+    var s = getSave();
+    if (!s) { alert("No save yet."); return; }
+    s = replaceField(s, "name_conf1", document.getElementById("cd-conf0").value.trim() || "AFC");
+    s = replaceField(s, "name_conf2", document.getElementById("cd-conf1").value.trim() || "NFC");
+    s = replaceField(s, "name_div1", document.getElementById("cd-d0").value.trim() || "East");
+    s = replaceField(s, "name_div2", document.getElementById("cd-d1").value.trim() || "West");
+    s = replaceField(s, "name_div3", document.getElementById("cd-d2").value.trim() || "North");
+    s = replaceField(s, "name_div4", document.getElementById("cd-d3").value.trim() || "South");
+    s = replaceField(s, "name_div1b", document.getElementById("cd-d4").value.trim() || "East");
+    s = replaceField(s, "name_div2b", document.getElementById("cd-d5").value.trim() || "West");
+    s = replaceField(s, "name_div3b", document.getElementById("cd-d6").value.trim() || "North");
+    s = replaceField(s, "name_div4b", document.getElementById("cd-d7").value.trim() || "South");
+    setSave(s);
+    notifyRefresh();
+  };
+
+  document.getElementById("sp-pre-plus").onclick = function () {
+    var el = document.getElementById("sp-pre");
+    el.value = String(Math.min(4, (parseInt(el.value, 10) || 0) + 1));
+  };
+  document.getElementById("sp-pre-minus").onclick = function () {
+    var el = document.getElementById("sp-pre");
+    el.value = String(Math.max(0, (parseInt(el.value, 10) || 0) - 1));
+  };
+
+  document.getElementById("sp-apply-wk").onclick = function () {
+    var s = getSave();
+    if (!s) { alert("No save yet."); return; }
+    var wk = Math.max(1, parseInt(val("sp-week"), 10) || 1);
+    var stg = Math.max(0, parseInt(val("sp-stage"), 10) || 1);
+    var po = Math.max(0, parseInt(val("sp-playoffs"), 10) || 0);
+    s = replaceField(s, "week", String(wk));
+    s = replaceField(s, "stage", String(stg));
+    s = replaceField(s, "playoffs", String(po));
+    setSave(s);
+    notifyRefresh();
+  };
+
+  document.getElementById("sp-wk-plus").onclick = function () {
+    var el = document.getElementById("sp-week");
+    var next = (parseInt(el.value, 10) || 1) + 1;
+    el.value = String(next);
+    if (setField("week", String(next))) notifyRefresh();
+  };
+
+  document.getElementById("sp-reset").onclick = function () {
+    var s = getSave();
+    if (!s) { alert("No save yet."); return; }
+    s = replaceField(s, "week", "1");
+    s = replaceField(s, "stage", "1");
+    s = replaceField(s, "playoffs", "0");
+    for (var i = 0; i < 32; i++) {
+      var p = parseGmDsMap(getField("teamlist_" + i, ""));
+      if (p) {
+        updateGmMapKey(p, "wins", 0, 0);
+        updateGmMapKey(p, "losses", 0, 0);
+        updateGmMapKey(p, "ties", 0, 0);
+        s = replaceField(s, "teamlist_" + i, serializeGmDsMap(p));
+      }
+    }
+    setSave(s);
+    syncValues();
+    notifyRefresh();
+  };
+
+  function balanceConferencesInSave(s) {
+    for (var i = 0; i < 32; i++) {
+      var p = parseGmDsMap(getField("teamlist_" + i, ""));
+      if (p) {
+        var conf = i < 16 ? "0" : "1";
+        var div = String(Math.floor((i % 16) / 4));
+        updateGmMapKey(p, "conference", conf, 1);
+        updateGmMapKey(p, "division", div, 1);
+        s = replaceField(s, "teamlist_" + i, serializeGmDsMap(p));
+      }
+    }
+    return s;
+  }
+
+  document.getElementById("sp-bal-conf").onclick = function () {
+    var s = getSave();
+    if (!s) { alert("No save yet."); return; }
+    s = balanceConferencesInSave(s);
+    setSave(s);
+    loadTeamIntoEditor(currentTeamIdx);
+    notifyRefresh();
+  };
+
+  document.getElementById("sp-force-po").onclick = function () {
+    var s = getSave();
+    if (!s) { alert("No save yet."); return; }
+    s = replaceField(s, "last_week_regular", "18");
+    s = replaceField(s, "first_week_playoffs", "19");
+    s = replaceField(s, "week", "19");
+    s = replaceField(s, "stage", "1");
+    s = replaceField(s, "playoffs", "1");
+    setSave(s);
+    syncValues();
+    notifyRefresh();
+  };
+
+  document.getElementById("sp-fix-wc").onclick = function () {
+    var s = getSave();
+    if (!s) { alert("No save yet."); return; }
+    s = balanceConferencesInSave(s);
+    s = replaceField(s, "last_week_regular", "18");
+    s = replaceField(s, "first_week_playoffs", "19");
+    s = replaceField(s, "week", "19");
+    s = replaceField(s, "stage", "1");
+    s = replaceField(s, "playoffs", "1");
+    setSave(s);
+    syncValues();
+    notifyRefresh();
+  };
+
+  document.getElementById("sp-recreate-po").onclick = function () {
+    var s = getSave();
+    if (!s) { alert("No save yet."); return; }
+    s = replaceField(s, "playoffs", "1");
+    s = replaceField(s, "week", "19");
+    s = replaceField(s, "stage", "1");
+    setSave(s);
+    syncValues();
+    notifyRefresh();
+  };
+
+  document.getElementById("sp-finish-reg").onclick = function () {
+    var s = getSave();
+    if (!s) { alert("No save yet."); return; }
+    var lastReg = getField("last_week_regular", "18");
+    s = replaceField(s, "week", lastReg);
+    s = replaceField(s, "stage", "1");
+    s = replaceField(s, "playoffs", "0");
+    setSave(s);
+    syncValues();
+    notifyRefresh();
+  };
+
   function syncValues() {
     var save = getSave();
     document.getElementById("v-credits").value = getField("coach_credit", "0");
@@ -466,11 +1027,30 @@
     document.getElementById("v-roster").value = String(Math.min(parseInt(getField("roster", "0"), 10) || 0, rosterRecordCount(save)));
     document.getElementById("v-draft").value = getField("draft_picks_0", "0");
     document.getElementById("v-fac").value = getField("facility_stadium", "1");
+
     var speedEl = document.getElementById("v-speed");
     if (speedEl) {
       speedEl.value = gameplayMods.playerSpeedMult;
       document.getElementById("v-speed-label").textContent = Number(gameplayMods.playerSpeedMult).toFixed(1) + "x";
     }
+
+    document.getElementById("cd-conf0").value = getField("name_conf1", "AFC");
+    document.getElementById("cd-conf1").value = getField("name_conf2", "NFC");
+    document.getElementById("cd-d0").value = getField("name_div1", "East");
+    document.getElementById("cd-d1").value = getField("name_div2", "West");
+    document.getElementById("cd-d2").value = getField("name_div3", "North");
+    document.getElementById("cd-d3").value = getField("name_div4", "South");
+    document.getElementById("cd-d4").value = getField("name_div1b", "East");
+    document.getElementById("cd-d5").value = getField("name_div2b", "West");
+    document.getElementById("cd-d6").value = getField("name_div3b", "North");
+    document.getElementById("cd-d7").value = getField("name_div4b", "South");
+
+    document.getElementById("sp-week").value = getField("week", "1");
+    document.getElementById("sp-stage").value = getField("stage", "1");
+    document.getElementById("sp-playoffs").value = getField("playoffs", "0");
+
+    populateTeamSelect();
+    loadTeamIntoEditor(currentTeamIdx);
   }
 
   function clearGameDialogs(controller) {
@@ -611,143 +1191,135 @@
     var v = val("v-draft");
     var s = getSave();
     if (!s) { alert("No save yet."); return; }
-    s = replaceField(s, "draft_picks_0", v);
-    s = replaceField(s, "draft_picks_1", v);
-    s = replaceField(s, "draft_picks_2", v);
-    setSave(s);
-    notifyRefresh();
-  };
-
-  function setFacilities(v) {
-    var s = getSave();
-    if (!s) { alert("No save yet."); return false; }
-    ["facility_stadium", "facility_upgraded_stadium", "facility_training", "facility_upgraded_training", "facility_rehab", "facility_upgraded_rehab"].forEach(function (k) {
-      s = replaceField(s, k, v);
-    });
-    setSave(s);
-    return true;
-  }
-  document.getElementById("a-fac").onclick = function () { if (setFacilities(val("v-fac"))) notifyRefresh(); };
-  document.getElementById("a-fac-max").onclick = function () {
-    document.getElementById("v-fac").value = "10";
-    if (setFacilities("10")) notifyRefresh();
-  };
-  document.getElementById("a-fac-reset").onclick = function () {
-    document.getElementById("v-fac").value = "1";
-    if (setFacilities("1")) notifyRefresh();
-  };
-
-  function collectExportData() {
-    saveGameplayMods();
-    var data = { localStorage: {} };
-    for (var i = 0; i < localStorage.length; i++) {
-      var k = localStorage.key(i);
-      if (!k) continue;
-      data.localStorage[k] = localStorage.getItem(k);
-    }
-    return data;
-  }
-
-  function applyImportData(obj) {
-    if (!obj || !obj.localStorage) return false;
-    Object.keys(obj.localStorage).forEach(function (k) {
-      localStorage.setItem(k, obj.localStorage[k]);
-    });
-    return true;
-  }
-
-  function exportFileName(raw) {
-    var name = String(raw || "").trim();
-    name = name.replace(/\\/g, "/").split("/").pop();
-    name = name.replace(/[<>:"|?*\u0000-\u001f]/g, "");
-    name = name.replace(/(\.[A-Za-z0-9]+)+$/, "");
-    name = name.replace(/[^\w\s.-]/g, "").replace(/\s+/g, " ").trim();
-    if (!name) name = "retrobowl-save";
-    return name + ".json";
-  }
-
-  function downloadExport(filename) {
-    var data = collectExportData();
-    if (!data.localStorage || !Object.keys(data.localStorage).length) {
-      alert("Nothing to export.");
-      return;
-    }
-    var a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: "application/json" }));
-    a.download = filename;
-    a.click();
-    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
-  }
-
-  document.getElementById("a-export").onclick = function () {
-    exportName.value = "retrobowl-save";
-    exportBox.classList.add("show");
-  };
-  document.getElementById("export-cancel").onclick = function () { exportBox.classList.remove("show"); };
-  document.getElementById("export-ok").onclick = function () {
-    var filename = exportFileName(exportName.value);
-    exportBox.classList.remove("show");
-    downloadExport(filename);
-  };
-  document.getElementById("a-import").onclick = function () { document.getElementById("f-import").click(); };
-  document.getElementById("f-import").onchange = function (e) {
-    var f = e.target.files[0];
-    if (!f) return;
-    var r = new FileReader();
-    r.onload = function () {
-      try {
-        var t = r.result;
-        var loaded = false;
-        try {
-          var o = JSON.parse(t);
-          if (o && o.localStorage) loaded = applyImportData(o);
-        } catch (err) {}
-        if (!loaded && t.indexOf("coach_credit=") !== -1) {
-          localStorage.setItem(findSaveKey(), t);
-          loaded = true;
-        }
-        if (!loaded) { alert("Could not read that file."); return; }
-        location.reload();
-      } catch (err) { alert("Import failed."); }
-    };
-    r.readAsText(f);
-    e.target.value = "";
-  };
-  document.getElementById("a-reload").onclick = function () { location.reload(); };
-
-  window.addEventListener("keydown", function (e) {
-    if (e.key === "Tab" && panel.classList.contains("open") && !isTypingBox(e.target)) e.preventDefault();
-    if (e.key === "/" && document.activeElement.tagName !== "INPUT" && document.activeElement.tagName !== "TEXTAREA") {
-      e.preventDefault();
-      cycleSlashUI();
-    }
-  });
-
-  syncValues();
-
-  var alertBox = document.getElementById("jax-alert");
-  if (!localStorage.getItem("jax_starter_prompted")) {
-    alertBox.classList.add("show");
-  }
-  document.getElementById("alert-no").onclick = function () {
-    localStorage.setItem("jax_starter_prompted", "1");
-    alertBox.classList.remove("show");
-  };
-  document.getElementById("alert-yes").onclick = function () {
-    localStorage.setItem("jax_starter_prompted", "1");
-    fetch("saves/starter.json")
-      .then(function (r) { return r.json(); })
-      .then(function (o) {
-        if (o.localStorage) {
-          Object.keys(o.localStorage).forEach(function (k) {
-            localStorage.setItem(k, o.localStorage[k]);
-          });
-        }
-        location.reload();
-      })
-      .catch(function () {
-        alert("Could not load starter save.");
-        alertBox.classList.remove("show");
-      });
-  };
+    s = replaceField(s,
+"draft_picks_0", v);
+s = replaceField(s, "draft_picks_1", v);
+s = replaceField(s, "draft_picks_2", v);
+setSave(s);
+notifyRefresh();
+};
+function setFacilities(v) {
+var s = getSave();
+if (!s) { alert("No save yet."); return false; }
+["facility_stadium", "facility_upgraded_stadium", "facility_training", "facility_upgraded_training", "facility_rehab", "facility_upgraded_rehab"].forEach(function (k) {
+s = replaceField(s, k, v);
+});
+setSave(s);
+return true;
+}
+document.getElementById("a-fac").onclick = function () { if (setFacilities(val("v-fac"))) notifyRefresh(); };
+document.getElementById("a-fac-max").onclick = function () {
+document.getElementById("v-fac").value = "10";
+if (setFacilities("10")) notifyRefresh();
+};
+document.getElementById("a-fac-reset").onclick = function () {
+document.getElementById("v-fac").value = "1";
+if (setFacilities("1")) notifyRefresh();
+};
+function collectExportData() {
+saveGameplayMods();
+var data = { localStorage: {} };
+for (var i = 0; i < localStorage.length; i++) {
+var k = localStorage.key(i);
+if (!k) continue;
+data.localStorage[k] = localStorage.getItem(k);
+}
+return data;
+}
+function applyImportData(obj) {
+if (!obj || !obj.localStorage) return false;
+Object.keys(obj.localStorage).forEach(function (k) {
+localStorage.setItem(k, obj.localStorage[k]);
+});
+return true;
+}
+function exportFileName(raw) {
+var name = String(raw || "").trim();
+name = name.replace(/\/g, "/").split("/").pop();
+name = name.replace(/[<>:"|?*\u0000-\u001f]/g, "");
+name = name.replace(/(.[A-Za-z0-9]+)+$/, "");
+name = name.replace(/[^\w\s.-]/g, "").replace(/\s+/g, " ").trim();
+if (!name) name = "retrobowl-save";
+return name + ".json";
+}
+function downloadExport(filename) {
+var data = collectExportData();
+if (!data.localStorage || !Object.keys(data.localStorage).length) {
+alert("Nothing to export.");
+return;
+}
+var a = document.createElement("a");
+a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: "application/json" }));
+a.download = filename;
+a.click();
+setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+}
+document.getElementById("a-export").onclick = function () {
+exportName.value = "retrobowl-save";
+exportBox.classList.add("show");
+};
+document.getElementById("export-cancel").onclick = function () { exportBox.classList.remove("show"); };
+document.getElementById("export-ok").onclick = function () {
+var filename = exportFileName(exportName.value);
+exportBox.classList.remove("show");
+downloadExport(filename);
+};
+document.getElementById("a-import").onclick = function () { document.getElementById("f-import").click(); };
+document.getElementById("f-import").onchange = function (e) {
+var f = e.target.files [0];
+if (!f) return;
+var r = new FileReader();
+r.onload = function () {
+try {
+var t = r.result;
+var loaded = false;
+try {
+var o = JSON.parse(t);
+if (o && o.localStorage) loaded = applyImportData(o);
+} catch (err) {}
+if (!loaded && t.indexOf("coach_credit=") !== -1) {
+localStorage.setItem(findSaveKey(), t);
+loaded = true;
+}
+if (!loaded) { alert("Could not read that file."); return; }
+location.reload();
+} catch (err) { alert("Import failed."); }
+};
+r.readAsText(f);
+e.target.value = "";
+};
+document.getElementById("a-reload").onclick = function () { location.reload(); };
+window.addEventListener("keydown", function (e) {
+if (e.key === "Tab" && panel.classList.contains("open") && !isTypingBox(e.target)) e.preventDefault();
+if (e.key === "/" && document.activeElement.tagName !== "INPUT" && document.activeElement.tagName !== "TEXTAREA") {
+e.preventDefault();
+cycleSlashUI();
+}
+});
+syncValues();
+var alertBox = document.getElementById("jax-alert");
+if (!localStorage.getItem("jax_starter_prompted")) {
+alertBox.classList.add("show");
+}
+document.getElementById("alert-no").onclick = function () {
+localStorage.setItem("jax_starter_prompted", "1");
+alertBox.classList.remove("show");
+};
+document.getElementById("alert-yes").onclick = function () {
+localStorage.setItem("jax_starter_prompted", "1");
+fetch("saves/starter.json")
+.then(function (r) { return r.json(); })
+.then(function (o) {
+if (o.localStorage) {
+Object.keys(o.localStorage).forEach(function (k) {
+localStorage.setItem(k, o.localStorage[k]);
+});
+}
+location.reload();
+})
+.catch(function () {
+alert("Could not load starter save.");
+alertBox.classList.remove("show");
+});
+};
 })();
