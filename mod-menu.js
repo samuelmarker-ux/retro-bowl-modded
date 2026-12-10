@@ -1231,8 +1231,7 @@
     setVal("v-fac", "1");
     if (setFacilities("1")) notifyRefresh();
   });
-
-  function collectExportData() {
+    function collectExportData() {
     saveGameplayMods();
     var data = { localStorage: {} };
     for (var i = 0; i < localStorage.length; i++) {
@@ -1243,104 +1242,109 @@
     return data;
   }
 
-  function apply
-ImportData(obj) {
-if (!obj || !obj.localStorage) return false;
-Object.keys(obj.localStorage).forEach(function (k) {
-localStorage.setItem(k, obj.localStorage[k]);
-});
-return true;
-}
-function exportFileName(raw) {
-var name = String(raw || "").trim();
-name = name.replace(/\/g, "/").split("/").pop();
-name = name.replace(/[<>:"|?*\u0000-\u001f]/g, "");
-name = name.replace(/(.[A-Za-z0-9]+)+$/, "");
-name = name.replace(/[^\w\s.-]/g, "").replace(/\s+/g, " ").trim();
-if (!name) name = "retrobowl-save";
-return name + ".json";
-}
-function downloadExport(filename) {
-var data = collectExportData();
-if (!data.localStorage || !Object.keys(data.localStorage).length) {
-alert("Nothing to export.");
-return;
-}
-var a = document.createElement("a");
-a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: "application/json" }));
-a.download = filename;
-a.click();
-setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
-}
-on("a-export", "onclick", function () {
-if (exportName) exportName.value = "retrobowl-save";
-if (exportBox) exportBox.classList.add("show");
-});
-on("export-cancel", "onclick", function () { if (exportBox) exportBox.classList.remove("show"); });
-on("export-ok", "onclick", function () {
-var filename = exportFileName(exportName ? exportName.value : "retrobowl-save");
-if (exportBox) exportBox.classList.remove("show");
-downloadExport(filename);
-});
-on("a-import", "onclick", function () {
-var fi = $("f-import");
-if (fi) fi.click();
-});
-on("f-import", "onchange", function (e) {
-var f = e.target.files [0];
-if (!f) return;
-var r = new FileReader();
-r.onload = function () {
-try {
-var t = r.result;
-var loaded = false;
-try {
-var o = JSON.parse(t);
-if (o && o.localStorage) loaded = applyImportData(o);
-} catch (err) {}
-if (!loaded && t.indexOf("coach_credit=") !== -1) {
-localStorage.setItem(findSaveKey(), t);
-loaded = true;
-}
-if (!loaded) { alert("Could not read that file."); return; }
-location.reload();
-} catch (err) { alert("Import failed."); }
-};
-r.readAsText(f);
-e.target.value = "";
-});
-on("a-reload", "onclick", function () { location.reload(); });
-window.addEventListener("keydown", function (e) {
-if (e.key === "Tab" && panel && panel.classList.contains("open") && !isTypingBox(e.target)) e.preventDefault();
-if (e.key === "/" && document.activeElement.tagName !== "INPUT" && document.activeElement.tagName !== "TEXTAREA") {
-e.preventDefault();
-cycleSlashUI();
-}
-});
-syncValues();
-var alertBox = $("jax-alert");
-if (alertBox && !localStorage.getItem("jax_starter_prompted")) {
-alertBox.classList.add("show");
-}
-on("alert-no", "onclick", function () {
-localStorage.setItem("jax_starter_prompted", "1");
-if (alertBox) alertBox.classList.remove("show");
-});
-on("alert-yes", "onclick", function () {
-localStorage.setItem("jax_starter_prompted", "1");
-fetch("saves/starter.json")
-.then(function (r) { return r.json(); })
-.then(function (o) {
-if (o.localStorage) {
-Object.keys(o.localStorage).forEach(function (k) {
-localStorage.setItem(k, o.localStorage[k]);
-});
-}
-location.reload();
-})
-.catch(function () {
-alert("Could not load starter save.");
-if (alertBox) alertBox.classList.remove("show");
-});
-});
+  function applyImportData(obj) {
+    if (!obj || !obj.localStorage) return false;
+    Object.keys(obj.localStorage).forEach(function (k) {
+      localStorage.setItem(k, obj.localStorage[k]);
+    });
+    return true;
+  }
+
+  function exportFileName(raw) {
+    var name = String(raw || "").trim();
+    name = name.replace(/\\/g, "/").split("/").pop();
+    name = name.replace(/[<>:"|?*\u0000-\u001f]/g, "");
+    name = name.replace(/(\.[A-Za-z0-9]+)+$/, "");
+    name = name.replace(/[^\w\s.-]/g, "").replace(/\s+/g, " ").trim();
+    if (!name) name = "retrobowl-save";
+    return name + ".json";
+  }
+
+  function downloadExport(filename) {
+    var data = collectExportData();
+    if (!data.localStorage || !Object.keys(data.localStorage).length) {
+      alert("Nothing to export.");
+      return;
+    }
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: "application/json" }));
+    a.download = filename;
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  }
+
+  on("a-export", "onclick", function () {
+    if (exportName) exportName.value = "retrobowl-save";
+    if (exportBox) exportBox.classList.add("show");
+  });
+  on("export-cancel", "onclick", function () { if (exportBox) exportBox.classList.remove("show"); });
+  on("export-ok", "onclick", function () {
+    var filename = exportFileName(exportName ? exportName.value : "retrobowl-save");
+    if (exportBox) exportBox.classList.remove("show");
+    downloadExport(filename);
+  });
+  on("a-import", "onclick", function () {
+    var fi = $("f-import");
+    if (fi) fi.click();
+  });
+  on("f-import", "onchange", function (e) {
+    var f = e.target.files[0];
+    if (!f) return;
+    var r = new FileReader();
+    r.onload = function () {
+      try {
+        var t = r.result;
+        var loaded = false;
+        try {
+          var o = JSON.parse(t);
+          if (o && o.localStorage) loaded = applyImportData(o);
+        } catch (err) {}
+        if (!loaded && t.indexOf("coach_credit=") !== -1) {
+          localStorage.setItem(findSaveKey(), t);
+          loaded = true;
+        }
+        if (!loaded) { alert("Could not read that file."); return; }
+        location.reload();
+      } catch (err) { alert("Import failed."); }
+    };
+    r.readAsText(f);
+    e.target.value = "";
+  });
+  on("a-reload", "onclick", function () { location.reload(); });
+
+  window.addEventListener("keydown", function (e) {
+    if (e.key === "Tab" && panel && panel.classList.contains("open") && !isTypingBox(e.target)) e.preventDefault();
+    if (e.key === "/" && document.activeElement.tagName !== "INPUT" && document.activeElement.tagName !== "TEXTAREA") {
+      e.preventDefault();
+      cycleSlashUI();
+    }
+  });
+
+  syncValues();
+
+  var alertBox = $("jax-alert");
+  if (alertBox && !localStorage.getItem("jax_starter_prompted")) {
+    alertBox.classList.add("show");
+  }
+  on("alert-no", "onclick", function () {
+    localStorage.setItem("jax_starter_prompted", "1");
+    if (alertBox) alertBox.classList.remove("show");
+  });
+  on("alert-yes", "onclick", function () {
+    localStorage.setItem("jax_starter_prompted", "1");
+    fetch("saves/starter.json")
+      .then(function (r) { return r.json(); })
+      .then(function (o) {
+        if (o.localStorage) {
+          Object.keys(o.localStorage).forEach(function (k) {
+            localStorage.setItem(k, o.localStorage[k]);
+          });
+        }
+        location.reload();
+      })
+      .catch(function () {
+        alert("Could not load starter save.");
+        if (alertBox) alertBox.classList.remove("show");
+      });
+  });
 })();
