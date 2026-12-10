@@ -13,13 +13,23 @@
     boot();
   });
 
+  function $(id) { return document.getElementById(id); }
+  function on(id, prop, fn) {
+    var el = $(id);
+    if (el) el[prop] = fn;
+  }
+  function setVal(id, v) {
+    var el = $(id);
+    if (el) el.value = v;
+  }
+
   var SAVE_KEYS = ["RetroBowl.0.savedata.ini", "RetroBowlModded.0.savedata.ini"];
   var OPT_KEYS = ["RetroBowl.0.optiondata.dat", "RetroBowlModded.0.optiondata.dat"];
-  var panel = document.getElementById("jax-panel");
-  var openBtn = document.getElementById("jax-open");
-  var dimmer = document.getElementById("jax-dimmer");
-  var exportBox = document.getElementById("jax-export");
-  var exportName = document.getElementById("export-name");
+  var panel = $("jax-panel");
+  var openBtn = $("jax-open");
+  var dimmer = $("jax-dimmer");
+  var exportBox = $("jax-export");
+  var exportName = $("export-name");
   var MOD_SETTINGS_KEY = "jax_gameplay_mods";
   var gameplayMods = (window.JaxMods = {
     fieldGoalAimbot: false,
@@ -385,41 +395,37 @@
 
   function openMenu() {
     uiState = 2;
-    panel.classList.add("open");
-    dimmer.classList.add("visible");
-    openBtn.classList.add("hidden");
+    if (panel) panel.classList.add("open");
+    if (dimmer) dimmer.classList.add("visible");
+    if (openBtn) openBtn.classList.add("hidden");
     setGamePaused(true);
     syncValues();
   }
 
   function closeMenu() {
-    panel.classList.remove("open");
-    dimmer.classList.remove("visible");
-    openBtn.classList.add("hidden");
-    uiState = 1;
+    if (panel) panel.classList.remove("open");
+    if (dimmer) dimmer.classList.remove("visible");
+    if (openBtn) openBtn.classList.remove("hidden");
+    uiState = 0;
     setGamePaused(false);
   }
 
   function cycleSlashUI() {
     if (uiState === 0) {
-      openBtn.classList.add("hidden");
-      panel.classList.remove("open");
-      dimmer.classList.remove("visible");
+      if (openBtn) openBtn.classList.add("hidden");
+      if (panel) panel.classList.remove("open");
+      if (dimmer) dimmer.classList.remove("visible");
       setGamePaused(false);
       uiState = 1;
     } else if (uiState === 1) {
-      openBtn.classList.add("hidden");
-      panel.classList.add("open");
-      dimmer.classList.add("visible");
+      if (openBtn) openBtn.classList.add("hidden");
+      if (panel) panel.classList.add("open");
+      if (dimmer) dimmer.classList.add("visible");
       setGamePaused(true);
       syncValues();
       uiState = 2;
     } else {
-      panel.classList.remove("open");
-      dimmer.classList.remove("visible");
-      openBtn.classList.remove("hidden");
-      setGamePaused(false);
-      uiState = 0;
+      closeMenu();
     }
   }
 
@@ -469,9 +475,13 @@
   }
 
   function notifyRefresh() { alert("Changes will show on refresh."); }
-  function val(id) { return document.getElementById(id).value.replace(/[^0-9.\-eE+]/g, ""); }
+  function val(id) {
+    var el = $(id);
+    return el ? el.value.replace(/[^0-9.\-eE+]/g, "") : "0";
+  }
   function add(id, delta) {
-    var el = document.getElementById(id);
+    var el = $(id);
+    if (!el) return;
     var n = parseFloat(el.value);
     if (isNaN(n)) n = 0;
     el.value = String(n + delta);
@@ -595,8 +605,8 @@
 
   var COLOR_FIELDS = ["helmet", "logo", "shirt", "sleeve", "pants", "stripe", "socks1", "socks2"];
   COLOR_FIELDS.forEach(function (field) {
-    var picker = document.getElementById("kc-" + field + "-p");
-    var text = document.getElementById("kc-" + field + "-t");
+    var picker = $("kc-" + field + "-p");
+    var text = $("kc-" + field + "-t");
     if (picker && text) {
       picker.oninput = function () {
         text.value = picker.value.toLowerCase();
@@ -611,8 +621,8 @@
     }
   });
 
-  var ezPicker = document.getElementById("te-endzone-p");
-  var ezText = document.getElementById("te-endzone-t");
+  var ezPicker = $("te-endzone-p");
+  var ezText = $("te-endzone-t");
   if (ezPicker && ezText) {
     ezPicker.oninput = function () { ezText.value = ezPicker.value.toLowerCase(); };
     ezText.onchange = function () {
@@ -629,7 +639,8 @@
   function saveCurrentKitToCache() {
     var obj = {};
     COLOR_FIELDS.forEach(function (f) {
-      obj[f] = document.getElementById("kc-" + f + "-t").value;
+      var el = $("kc-" + f + "-t");
+      obj[f] = el ? el.value : "#ffffff";
     });
     kitStore[currentTeamIdx + "_" + currentKitIdx] = obj;
     try { localStorage.setItem(getKitCacheKey(currentTeamIdx, currentKitIdx), JSON.stringify(obj)); } catch (e) {}
@@ -638,8 +649,8 @@
   function applyKitObjToUI(obj) {
     COLOR_FIELDS.forEach(function (f) {
       var c = gmColorToCss(obj[f] || "#ffffff");
-      document.getElementById("kc-" + f + "-p").value = c;
-      document.getElementById("kc-" + f + "-t").value = c;
+      setVal("kc-" + f + "-p", c);
+      setVal("kc-" + f + "-t", c);
     });
   }
 
@@ -686,7 +697,7 @@
   });
 
   function populateTeamSelect() {
-    var sel = document.getElementById("te-select");
+    var sel = $("te-select");
     if (!sel) return;
     var prev = sel.value || "0";
     sel.innerHTML = "";
@@ -703,61 +714,55 @@
 
   function loadTeamIntoEditor(idx) {
     currentTeamIdx = Math.max(0, Math.min(31, parseInt(idx, 10) || 0));
-    var sel = document.getElementById("te-select");
-    if (sel) sel.value = String(currentTeamIdx);
+    setVal("te-select", String(currentTeamIdx));
     var parsed = parseGmDsMap(getField("teamlist_" + currentTeamIdx, ""));
     if (!parsed) return;
     var m = parsed.map;
-    document.getElementById("te-name").value = m.name || "";
-    document.getElementById("te-tla").value = m.tla || "";
-    document.getElementById("te-roof").value = m.roof !== undefined ? m.roof : "0";
-    document.getElementById("te-rain").value = m.rainfall !== undefined ? m.rainfall : "40";
-    document.getElementById("te-snow").value = m.snowfall !== undefined ? m.snowfall : "0";
-    document.getElementById("te-hstyle").value = m.helmet !== undefined ? m.helmet : "0";
-    document.getElementById("te-conf").value = m.conference !== undefined ? m.conference : "0";
-    document.getElementById("te-div").value = m.division !== undefined ? m.division : "0";
-    document.getElementById("te-off").value = m.offense !== undefined ? m.offense : "5";
-    document.getElementById("te-def").value = m.defense !== undefined ? m.defense : "5";
-    document.getElementById("te-wins").value = m.wins !== undefined ? m.wins : "0";
-    document.getElementById("te-losses").value = m.losses !== undefined ? m.losses : "0";
-    document.getElementById("te-ties").value = m.ties !== undefined ? m.ties : "0";
+    setVal("te-name", m.name || "");
+    setVal("te-tla", m.tla || "");
+    setVal("te-roof", m.roof !== undefined ? m.roof : "0");
+    setVal("te-rain", m.rainfall !== undefined ? m.rainfall : "40");
+    setVal("te-snow", m.snowfall !== undefined ? m.snowfall : "0");
+    setVal("te-hstyle", m.helmet !== undefined ? m.helmet : "0");
+    setVal("te-conf", m.conference !== undefined ? m.conference : "0");
+    setVal("te-div", m.division !== undefined ? m.division : "0");
+    setVal("te-off", m.offense !== undefined ? m.offense : "5");
+    setVal("te-def", m.defense !== undefined ? m.defense : "5");
+    setVal("te-wins", m.wins !== undefined ? m.wins : "0");
+    setVal("te-losses", m.losses !== undefined ? m.losses : "0");
+    setVal("te-ties", m.ties !== undefined ? m.ties : "0");
     var ez = gmColorToCss(m.colshirt || "$0202d9");
-    document.getElementById("te-endzone-p").value = ez;
-    document.getElementById("te-endzone-t").value = ez;
+    setVal("te-endzone-p", ez);
+    setVal("te-endzone-t", ez);
     loadKitFromTeamMap(currentTeamIdx, currentKitIdx, m);
   }
 
-  document.getElementById("te-select").onchange = function () {
-    loadTeamIntoEditor(this.value);
-  };
-
-  document.getElementById("te-load-mine").onclick = function () {
+  on("te-select", "onchange", function () { loadTeamIntoEditor(this.value); });
+  on("te-load-mine", "onclick", function () {
     var myId = parseInt(getField("myteam_id", "0"), 10) || 0;
     loadTeamIntoEditor(myId);
-  };
-
-  document.getElementById("te-roof-tgl").onclick = function () {
-    var el = document.getElementById("te-roof");
-    el.value = String(((parseInt(el.value, 10) || 0) + 1) % 3);
-  };
-  document.getElementById("te-hstyle-tgl").onclick = function () {
-    var el = document.getElementById("te-hstyle");
-    el.value = String(((parseInt(el.value, 10) || 0) + 1) % 2);
-  };
-  document.getElementById("te-conf-tgl").onclick = function () {
-    var el = document.getElementById("te-conf");
-    el.value = el.value === "1" ? "0" : "1";
-  };
-  document.getElementById("te-div-plus").onclick = function () {
-    var el = document.getElementById("te-div");
-    el.value = String(Math.min(3, (parseInt(el.value, 10) || 0) + 1));
-  };
-  document.getElementById("te-div-minus").onclick = function () {
-    var el = document.getElementById("te-div");
-    el.value = String(Math.max(0, (parseInt(el.value, 10) || 0) - 1));
-  };
-
-  document.getElementById("te-copy-kits").onclick = function () {
+  });
+  on("te-roof-tgl", "onclick", function () {
+    var el = $("te-roof");
+    if (el) el.value = String(((parseInt(el.value, 10) || 0) + 1) % 3);
+  });
+  on("te-hstyle-tgl", "onclick", function () {
+    var el = $("te-hstyle");
+    if (el) el.value = String(((parseInt(el.value, 10) || 0) + 1) % 2);
+  });
+  on("te-conf-tgl", "onclick", function () {
+    var el = $("te-conf");
+    if (el) el.value = el.value === "1" ? "0" : "1";
+  });
+  on("te-div-plus", "onclick", function () {
+    var el = $("te-div");
+    if (el) el.value = String(Math.min(3, (parseInt(el.value, 10) || 0) + 1));
+  });
+  on("te-div-minus", "onclick", function () {
+    var el = $("te-div");
+    if (el) el.value = String(Math.max(0, (parseInt(el.value, 10) || 0) - 1));
+  });
+  on("te-copy-kits", "onclick", function () {
     saveCurrentKitToCache();
     var src = kitStore[currentTeamIdx + "_" + currentKitIdx];
     for (var k = 0; k < 4; k++) {
@@ -765,23 +770,24 @@
       try { localStorage.setItem(getKitCacheKey(currentTeamIdx, k), JSON.stringify(src)); } catch (e) {}
     }
     alert("Copied current kit to Home, Away, Alt, and Rush!");
-  };
+  });
 
-  document.getElementById("te-apply").onclick = function () {
+  on("te-apply", "onclick", function () {
     var s = getSave();
     if (!s) { alert("No save yet. Start a career first."); return; }
     var parsed = parseGmDsMap(getField("teamlist_" + currentTeamIdx, ""));
     if (!parsed) { alert("Could not read team data."); return; }
     saveCurrentKitToCache();
 
-    var name = document.getElementById("te-name").value.trim() || "Team";
-    var tla = document.getElementById("te-tla").value.trim().toUpperCase().slice(0, 4) || "TM";
+    var nameEl = $("te-name"), tlaEl = $("te-tla");
+    var name = (nameEl ? nameEl.value.trim() : "") || "Team";
+    var tla = (tlaEl ? tlaEl.value.trim().toUpperCase().slice(0, 4) : "") || "TM";
     updateGmMapKey(parsed, "name", name, 1);
     updateGmMapKey(parsed, "tla", tla, 1);
-    updateGmMapKey(parsed, "colhelmet", cssToGmColor(document.getElementById("kc-helmet-t").value), 1);
-    updateGmMapKey(parsed, "colshirt", cssToGmColor(document.getElementById("kc-shirt-t").value), 1);
-    updateGmMapKey(parsed, "colpants", cssToGmColor(document.getElementById("kc-pants-t").value), 1);
-    updateGmMapKey(parsed, "coltertiary", cssToGmColor(document.getElementById("kc-stripe-t").value), 1);
+    updateGmMapKey(parsed, "colhelmet", cssToGmColor($("kc-helmet-t") ? $("kc-helmet-t").value : "#ffffff"), 1);
+    updateGmMapKey(parsed, "colshirt", cssToGmColor($("kc-shirt-t") ? $("kc-shirt-t").value : "#003087"), 1);
+    updateGmMapKey(parsed, "colpants", cssToGmColor($("kc-pants-t") ? $("kc-pants-t").value : "#ffffff"), 1);
+    updateGmMapKey(parsed, "coltertiary", cssToGmColor($("kc-stripe-t") ? $("kc-stripe-t").value : "#c60c30"), 1);
     updateGmMapKey(parsed, "roof", String(parseInt(val("te-roof"), 10) || 0), 1);
     updateGmMapKey(parsed, "rainfall", String(parseInt(val("te-rain"), 10) || 0), 1);
     updateGmMapKey(parsed, "snowfall", String(parseInt(val("te-snow"), 10) || 0), 1);
@@ -798,7 +804,7 @@
     setSave(s);
     populateTeamSelect();
     notifyRefresh();
-  };
+  });
 
   var NAME_PRESETS = {
     classic: ["Buffalo", "Miami", "New England", "New York J", "Denver", "Kansas City", "Los Angeles C", "Las Vegas", "Baltimore", "Cincinnati", "Cleveland", "Pittsburgh", "Houston", "Indianapolis", "Jacksonville", "Tennessee", "Dallas", "New York G", "Philadelphia", "Washington", "Arizona", "Los Angeles R", "San Francisco", "Seattle", "Chicago", "Detroit", "Green Bay", "Minnesota", "Atlanta", "Carolina", "New Orleans", "Tampa Bay"],
@@ -824,7 +830,8 @@
   function randomizeTeamInSave(s, idx, namesOnly) {
     var parsed = parseGmDsMap(getField("teamlist_" + idx, ""));
     if (!parsed) return s;
-    var presetKey = document.getElementById("te-preset").value || "classic";
+    var presetEl = $("te-preset");
+    var presetKey = (presetEl ? presetEl.value : "classic") || "classic";
     var pool = NAME_PRESETS[presetKey] || NAME_PRESETS.classic;
     var pickedName = pool[idx % pool.length];
     if (namesOnly) {
@@ -844,7 +851,7 @@
     return replaceField(s, "teamlist_" + idx, serializeGmDsMap(parsed));
   }
 
-  document.getElementById("te-rand-one").onclick = function () {
+  on("te-rand-one", "onclick", function () {
     var s = getSave();
     if (!s) { alert("No save yet."); return; }
     s = randomizeTeamInSave(s, currentTeamIdx, false);
@@ -852,9 +859,9 @@
     populateTeamSelect();
     loadTeamIntoEditor(currentTeamIdx);
     notifyRefresh();
-  };
+  });
 
-  document.getElementById("te-rand-all").onclick = function () {
+  on("te-rand-all", "onclick", function () {
     var s = getSave();
     if (!s) { alert("No save yet."); return; }
     for (var i = 0; i < 32; i++) s = randomizeTeamInSave(s, i, false);
@@ -862,9 +869,9 @@
     populateTeamSelect();
     loadTeamIntoEditor(currentTeamIdx);
     notifyRefresh();
-  };
+  });
 
-  document.getElementById("te-rand-names").onclick = function () {
+  on("te-rand-names", "onclick", function () {
     var s = getSave();
     if (!s) { alert("No save yet."); return; }
     for (var i = 0; i < 32; i++) s = randomizeTeamInSave(s, i, true);
@@ -872,41 +879,42 @@
     populateTeamSelect();
     loadTeamIntoEditor(currentTeamIdx);
     notifyRefresh();
-  };
+  });
 
-  document.getElementById("te-reload-data").onclick = function () {
+  on("te-reload-data", "onclick", function () {
     populateTeamSelect();
     loadTeamIntoEditor(currentTeamIdx);
     alert("Reloaded team data from save.");
-  };
+  });
 
-  document.getElementById("cd-apply").onclick = function () {
+  on("cd-apply", "onclick", function () {
     var s = getSave();
     if (!s) { alert("No save yet."); return; }
-    s = replaceField(s, "name_conf1", document.getElementById("cd-conf0").value.trim() || "AFC");
-    s = replaceField(s, "name_conf2", document.getElementById("cd-conf1").value.trim() || "NFC");
-    s = replaceField(s, "name_div1", document.getElementById("cd-d0").value.trim() || "East");
-    s = replaceField(s, "name_div2", document.getElementById("cd-d1").value.trim() || "West");
-    s = replaceField(s, "name_div3", document.getElementById("cd-d2").value.trim() || "North");
-    s = replaceField(s, "name_div4", document.getElementById("cd-d3").value.trim() || "South");
-    s = replaceField(s, "name_div1b", document.getElementById("cd-d4").value.trim() || "East");
-    s = replaceField(s, "name_div2b", document.getElementById("cd-d5").value.trim() || "West");
-    s = replaceField(s, "name_div3b", document.getElementById("cd-d6").value.trim() || "North");
-    s = replaceField(s, "name_div4b", document.getElementById("cd-d7").value.trim() || "South");
+    function gv(id, fb) { var e = $(id); return (e ? e.value.trim() : "") || fb; }
+    s = replaceField(s, "name_conf1", gv("cd-conf0", "AFC"));
+    s = replaceField(s, "name_conf2", gv("cd-conf1", "NFC"));
+    s = replaceField(s, "name_div1", gv("cd-d0", "East"));
+    s = replaceField(s, "name_div2", gv("cd-d1", "West"));
+    s = replaceField(s, "name_div3", gv("cd-d2", "North"));
+    s = replaceField(s, "name_div4", gv("cd-d3", "South"));
+    s = replaceField(s, "name_div1b", gv("cd-d4", "East"));
+    s = replaceField(s, "name_div2b", gv("cd-d5", "West"));
+    s = replaceField(s, "name_div3b", gv("cd-d6", "North"));
+    s = replaceField(s, "name_div4b", gv("cd-d7", "South"));
     setSave(s);
     notifyRefresh();
-  };
+  });
 
-  document.getElementById("sp-pre-plus").onclick = function () {
-    var el = document.getElementById("sp-pre");
-    el.value = String(Math.min(4, (parseInt(el.value, 10) || 0) + 1));
-  };
-  document.getElementById("sp-pre-minus").onclick = function () {
-    var el = document.getElementById("sp-pre");
-    el.value = String(Math.max(0, (parseInt(el.value, 10) || 0) - 1));
-  };
+  on("sp-pre-plus", "onclick", function () {
+    var el = $("sp-pre");
+    if (el) el.value = String(Math.min(4, (parseInt(el.value, 10) || 0) + 1));
+  });
+  on("sp-pre-minus", "onclick", function () {
+    var el = $("sp-pre");
+    if (el) el.value = String(Math.max(0, (parseInt(el.value, 10) || 0) - 1));
+  });
 
-  document.getElementById("sp-apply-wk").onclick = function () {
+  on("sp-apply-wk", "onclick", function () {
     var s = getSave();
     if (!s) { alert("No save yet."); return; }
     var wk = Math.max(1, parseInt(val("sp-week"), 10) || 1);
@@ -917,16 +925,16 @@
     s = replaceField(s, "playoffs", String(po));
     setSave(s);
     notifyRefresh();
-  };
+  });
 
-  document.getElementById("sp-wk-plus").onclick = function () {
-    var el = document.getElementById("sp-week");
-    var next = (parseInt(el.value, 10) || 1) + 1;
-    el.value = String(next);
+  on("sp-wk-plus", "onclick", function () {
+    var el = $("sp-week");
+    var next = (parseInt(el ? el.value : "1", 10) || 1) + 1;
+    if (el) el.value = String(next);
     if (setField("week", String(next))) notifyRefresh();
-  };
+  });
 
-  document.getElementById("sp-reset").onclick = function () {
+  on("sp-reset", "onclick", function () {
     var s = getSave();
     if (!s) { alert("No save yet."); return; }
     s = replaceField(s, "week", "1");
@@ -944,7 +952,7 @@
     setSave(s);
     syncValues();
     notifyRefresh();
-  };
+  });
 
   function balanceConferencesInSave(s) {
     for (var i = 0; i < 32; i++) {
@@ -960,16 +968,16 @@
     return s;
   }
 
-  document.getElementById("sp-bal-conf").onclick = function () {
+  on("sp-bal-conf", "onclick", function () {
     var s = getSave();
     if (!s) { alert("No save yet."); return; }
     s = balanceConferencesInSave(s);
     setSave(s);
     loadTeamIntoEditor(currentTeamIdx);
     notifyRefresh();
-  };
+  });
 
-  document.getElementById("sp-force-po").onclick = function () {
+  on("sp-force-po", "onclick", function () {
     var s = getSave();
     if (!s) { alert("No save yet."); return; }
     s = replaceField(s, "last_week_regular", "18");
@@ -980,9 +988,9 @@
     setSave(s);
     syncValues();
     notifyRefresh();
-  };
+  });
 
-  document.getElementById("sp-fix-wc").onclick = function () {
+  on("sp-fix-wc", "onclick", function () {
     var s = getSave();
     if (!s) { alert("No save yet."); return; }
     s = balanceConferencesInSave(s);
@@ -994,9 +1002,9 @@
     setSave(s);
     syncValues();
     notifyRefresh();
-  };
+  });
 
-  document.getElementById("sp-recreate-po").onclick = function () {
+  on("sp-recreate-po", "onclick", function () {
     var s = getSave();
     if (!s) { alert("No save yet."); return; }
     s = replaceField(s, "playoffs", "1");
@@ -1005,9 +1013,9 @@
     setSave(s);
     syncValues();
     notifyRefresh();
-  };
+  });
 
-  document.getElementById("sp-finish-reg").onclick = function () {
+  on("sp-finish-reg", "onclick", function () {
     var s = getSave();
     if (!s) { alert("No save yet."); return; }
     var lastReg = getField("last_week_regular", "18");
@@ -1017,37 +1025,38 @@
     setSave(s);
     syncValues();
     notifyRefresh();
-  };
+  });
 
   function syncValues() {
     var save = getSave();
-    document.getElementById("v-credits").value = getField("coach_credit", "0");
-    document.getElementById("v-salary").value = getField("salary_cap", "150");
-    document.getElementById("v-fans").value = getField("fans", "30");
-    document.getElementById("v-roster").value = String(Math.min(parseInt(getField("roster", "0"), 10) || 0, rosterRecordCount(save)));
-    document.getElementById("v-draft").value = getField("draft_picks_0", "0");
-    document.getElementById("v-fac").value = getField("facility_stadium", "1");
+    setVal("v-credits", getField("coach_credit", "0"));
+    setVal("v-salary", getField("salary_cap", "150"));
+    setVal("v-fans", getField("fans", "30"));
+    setVal("v-roster", String(Math.min(parseInt(getField("roster", "0"), 10) || 0, rosterRecordCount(save))));
+    setVal("v-draft", getField("draft_picks_0", "0"));
+    setVal("v-fac", getField("facility_stadium", "1"));
 
-    var speedEl = document.getElementById("v-speed");
+    var speedEl = $("v-speed");
     if (speedEl) {
       speedEl.value = gameplayMods.playerSpeedMult;
-      document.getElementById("v-speed-label").textContent = Number(gameplayMods.playerSpeedMult).toFixed(1) + "x";
+      var lbl = $("v-speed-label");
+      if (lbl) lbl.textContent = Number(gameplayMods.playerSpeedMult).toFixed(1) + "x";
     }
 
-    document.getElementById("cd-conf0").value = getField("name_conf1", "AFC");
-    document.getElementById("cd-conf1").value = getField("name_conf2", "NFC");
-    document.getElementById("cd-d0").value = getField("name_div1", "East");
-    document.getElementById("cd-d1").value = getField("name_div2", "West");
-    document.getElementById("cd-d2").value = getField("name_div3", "North");
-    document.getElementById("cd-d3").value = getField("name_div4", "South");
-    document.getElementById("cd-d4").value = getField("name_div1b", "East");
-    document.getElementById("cd-d5").value = getField("name_div2b", "West");
-    document.getElementById("cd-d6").value = getField("name_div3b", "North");
-    document.getElementById("cd-d7").value = getField("name_div4b", "South");
+    setVal("cd-conf0", getField("name_conf1", "AFC"));
+    setVal("cd-conf1", getField("name_conf2", "NFC"));
+    setVal("cd-d0", getField("name_div1", "East"));
+    setVal("cd-d1", getField("name_div2", "West"));
+    setVal("cd-d2", getField("name_div3", "North"));
+    setVal("cd-d3", getField("name_div4", "South"));
+    setVal("cd-d4", getField("name_div1b", "East"));
+    setVal("cd-d5", getField("name_div2b", "West"));
+    setVal("cd-d6", getField("name_div3b", "North"));
+    setVal("cd-d7", getField("name_div4b", "South"));
 
-    document.getElementById("sp-week").value = getField("week", "1");
-    document.getElementById("sp-stage").value = getField("stage", "1");
-    document.getElementById("sp-playoffs").value = getField("playoffs", "0");
+    setVal("sp-week", getField("week", "1"));
+    setVal("sp-stage", getField("stage", "1"));
+    setVal("sp-playoffs", getField("playoffs", "0"));
 
     populateTeamSelect();
     loadTeamIntoEditor(currentTeamIdx);
@@ -1075,56 +1084,61 @@
     } catch (err) {}
   }
 
-  openBtn.onclick = function (e) {
-    e.preventDefault();
-    e.stopPropagation();
-    openMenu();
-  };
-  document.getElementById("jax-x").onclick = function () { closeMenu(); };
-
-  panel.addEventListener("keydown", function (e) {
-    e.stopPropagation();
-    if (e.key !== "Tab") return;
-    if (!isTypingBox(e.target)) {
+  if (openBtn) {
+    openBtn.onclick = function (e) {
       e.preventDefault();
-      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
-    }
-  });
-  panel.addEventListener("keyup", function (e) { e.stopPropagation(); });
-  panel.addEventListener("keypress", function (e) { e.stopPropagation(); });
-  panel.addEventListener("mousedown", function (e) { e.stopPropagation(); });
-  panel.addEventListener("click", function (e) { e.stopPropagation(); });
-
-  Array.prototype.forEach.call(panel.querySelectorAll("[data-mod]"), function (input) {
-    input.checked = !!gameplayMods[input.getAttribute("data-mod")];
-    input.onchange = function () {
-      var name = input.getAttribute("data-mod");
-      gameplayMods[name] = input.checked;
-      if (name === "freezeClock" && !input.checked) frozenClock = null;
-      if (name === "freezeClock" && input.checked) {
-        var m = activeMatch();
-        if (m) frozenClock = { minutes: m._r11, seconds: m._s11, quarter: m._Wy };
-      }
-      saveGameplayMods();
+      e.stopPropagation();
+      openMenu();
     };
-  });
+  }
+  on("jax-x", "onclick", function () { closeMenu(); });
 
-  var speedSlider = document.getElementById("v-speed");
+  if (panel) {
+    panel.addEventListener("keydown", function (e) {
+      e.stopPropagation();
+      if (e.key !== "Tab") return;
+      if (!isTypingBox(e.target)) {
+        e.preventDefault();
+        if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      }
+    });
+    panel.addEventListener("keyup", function (e) { e.stopPropagation(); });
+    panel.addEventListener("keypress", function (e) { e.stopPropagation(); });
+    panel.addEventListener("mousedown", function (e) { e.stopPropagation(); });
+    panel.addEventListener("click", function (e) { e.stopPropagation(); });
+
+    Array.prototype.forEach.call(panel.querySelectorAll("[data-mod]"), function (input) {
+      input.checked = !!gameplayMods[input.getAttribute("data-mod")];
+      input.onchange = function () {
+        var name = input.getAttribute("data-mod");
+        gameplayMods[name] = input.checked;
+        if (name === "freezeClock" && !input.checked) frozenClock = null;
+        if (name === "freezeClock" && input.checked) {
+          var m = activeMatch();
+          if (m) frozenClock = { minutes: m._r11, seconds: m._s11, quarter: m._Wy };
+        }
+        saveGameplayMods();
+      };
+    });
+  }
+
+  var speedSlider = $("v-speed");
   if (speedSlider) {
     speedSlider.max = 3;
     speedSlider.value = gameplayMods.playerSpeedMult;
-    document.getElementById("v-speed-label").textContent = Number(gameplayMods.playerSpeedMult).toFixed(1) + "x";
+    var sLbl = $("v-speed-label");
+    if (sLbl) sLbl.textContent = Number(gameplayMods.playerSpeedMult).toFixed(1) + "x";
     speedSlider.oninput = function () {
       var v = parseFloat(this.value);
       if (isNaN(v)) v = 1;
       v = Math.max(1, Math.min(v, 3));
       gameplayMods.playerSpeedMult = v;
-      document.getElementById("v-speed-label").textContent = v.toFixed(1) + "x";
+      if (sLbl) sLbl.textContent = v.toFixed(1) + "x";
       saveGameplayMods();
     };
   }
 
-  document.getElementById("a-give-td").onclick = function () {
+  on("a-give-td", "onclick", function () {
     var match = activeMatch();
     if (!match) { alert("You must be in a game."); return; }
     alert("Give td is running now. Close the menu when you are ready.");
@@ -1137,9 +1151,9 @@
     if (match._t11 >= 6) match._t11 = 1;
     setGamePaused(false);
     window._hB(controller, controller, 1);
-  };
+  });
 
-  document.getElementById("a-win-game").onclick = function () {
+  on("a-win-game", "onclick", function () {
     var match = activeMatch();
     if (!match) { alert("You must be in a game."); return; }
     alert("Win Game is running now. Close the menu when you are ready.");
@@ -1152,81 +1166,85 @@
       match._Sb1[opponentSide] = 0;
     }
     window._5g1(controller, controller);
-  };
+  });
 
-  document.getElementById("a-morale-max").onclick = function () {
+  on("a-morale-max", "onclick", function () {
     maxTeamMorale();
     alert("Team morale is now maxed.");
-  };
+  });
 
-  document.getElementById("c-plus").onclick = function () { add("v-credits", 1000); };
-  document.getElementById("c-minus").onclick = function () { add("v-credits", -1000); };
-  document.getElementById("c-100").onclick = function () { add("v-credits", 100); };
-  document.getElementById("c-500").onclick = function () { add("v-credits", 500); };
-  document.getElementById("c-1000").onclick = function () { add("v-credits", 1000); };
-  document.getElementById("s-plus").onclick = function () { add("v-salary", 100000); };
-  document.getElementById("s-minus").onclick = function () { add("v-salary", -100000); };
-  document.getElementById("f-plus").onclick = function () { add("v-fans", 5); };
-  document.getElementById("f-minus").onclick = function () { add("v-fans", -5); };
-  document.getElementById("r-plus").onclick = function () { add("v-roster", 1); };
-  document.getElementById("r-minus").onclick = function () { add("v-roster", -1); };
-  document.getElementById("d-plus").onclick = function () { add("v-draft", 1); };
-  document.getElementById("d-minus").onclick = function () { add("v-draft", -1); };
-  document.getElementById("fac-plus").onclick = function () { add("v-fac", 1); };
-  document.getElementById("fac-minus").onclick = function () { add("v-fac", -1); };
+  on("c-plus", "onclick", function () { add("v-credits", 1000); });
+  on("c-minus", "onclick", function () { add("v-credits", -1000); });
+  on("c-100", "onclick", function () { add("v-credits", 100); });
+  on("c-500", "onclick", function () { add("v-credits", 500); });
+  on("c-1000", "onclick", function () { add("v-credits", 1000); });
+  on("s-plus", "onclick", function () { add("v-salary", 100000); });
+  on("s-minus", "onclick", function () { add("v-salary", -100000); });
+  on("f-plus", "onclick", function () { add("v-fans", 5); });
+  on("f-minus", "onclick", function () { add("v-fans", -5); });
+  on("r-plus", "onclick", function () { add("v-roster", 1); });
+  on("r-minus", "onclick", function () { add("v-roster", -1); });
+  on("d-plus", "onclick", function () { add("v-draft", 1); });
+  on("d-minus", "onclick", function () { add("v-draft", -1); });
+  on("fac-plus", "onclick", function () { add("v-fac", 1); });
+  on("fac-minus", "onclick", function () { add("v-fac", -1); });
 
-  document.getElementById("a-credits").onclick = function () { if (setField("coach_credit", val("v-credits"))) notifyRefresh(); };
-  document.getElementById("a-salary").onclick = function () { if (setField("salary_cap", val("v-salary"))) notifyRefresh(); };
-  document.getElementById("a-fans").onclick = function () { if (setField("fans", val("v-fans"))) notifyRefresh(); };
-  document.getElementById("a-roster").onclick = function () {
+  on("a-credits", "onclick", function () { if (setField("coach_credit", val("v-credits"))) notifyRefresh(); });
+  on("a-salary", "onclick", function () { if (setField("salary_cap", val("v-salary"))) notifyRefresh(); });
+  on("a-fans", "onclick", function () { if (setField("fans", val("v-fans"))) notifyRefresh(); });
+  on("a-roster", "onclick", function () {
     var save = getSave();
     var requested = parseInt(val("v-roster"), 10);
     var available = rosterRecordCount(save);
     if (isNaN(requested)) requested = 0;
     requested = Math.max(0, Math.min(requested, available));
-    document.getElementById("v-roster").value = String(requested);
+    setVal("v-roster", String(requested));
     if (setField("roster", String(requested))) notifyRefresh();
-  };
-  document.getElementById("a-draft").onclick = function () {
+  });
+  on("a-draft", "onclick", function () {
     var v = val("v-draft");
     var s = getSave();
     if (!s) { alert("No save yet."); return; }
-    s = replaceField(s,
-"draft_picks_0", v);
-s = replaceField(s, "draft_picks_1", v);
-s = replaceField(s, "draft_picks_2", v);
-setSave(s);
-notifyRefresh();
-};
-function setFacilities(v) {
-var s = getSave();
-if (!s) { alert("No save yet."); return false; }
-["facility_stadium", "facility_upgraded_stadium", "facility_training", "facility_upgraded_training", "facility_rehab", "facility_upgraded_rehab"].forEach(function (k) {
-s = replaceField(s, k, v);
-});
-setSave(s);
-return true;
-}
-document.getElementById("a-fac").onclick = function () { if (setFacilities(val("v-fac"))) notifyRefresh(); };
-document.getElementById("a-fac-max").onclick = function () {
-document.getElementById("v-fac").value = "10";
-if (setFacilities("10")) notifyRefresh();
-};
-document.getElementById("a-fac-reset").onclick = function () {
-document.getElementById("v-fac").value = "1";
-if (setFacilities("1")) notifyRefresh();
-};
-function collectExportData() {
-saveGameplayMods();
-var data = { localStorage: {} };
-for (var i = 0; i < localStorage.length; i++) {
-var k = localStorage.key(i);
-if (!k) continue;
-data.localStorage[k] = localStorage.getItem(k);
-}
-return data;
-}
-function applyImportData(obj) {
+    s = replaceField(s, "draft_picks_0", v);
+    s = replaceField(s, "draft_picks_1", v);
+    s = replaceField(s, "draft_picks_2", v);
+    setSave(s);
+    notifyRefresh();
+  });
+
+  function setFacilities(v) {
+    var s = getSave();
+    if (!s) { alert("No save yet."); return false; }
+    ["facility_stadium", "facility_upgraded_stadium", "facility_training", "facility_upgraded_training", "facility_rehab", "facility_upgraded_rehab"].forEach(function (k) {
+      s = replaceField(s, k, v);
+    });
+    setSave(s);
+    return true;
+  }
+
+  on("a-fac", "onclick", function () { if (setFacilities(val("v-fac"))) notifyRefresh(); });
+  on("a-fac-max", "onclick", function () {
+    setVal("v-fac", "10");
+    if (setFacilities("10")) notifyRefresh();
+  });
+  on("a-fac-reset", "onclick", function () {
+    setVal("v-fac", "1");
+    if (setFacilities("1")) notifyRefresh();
+  });
+
+  function collectExportData() {
+    saveGameplayMods();
+    var data = { localStorage: {} };
+    for (var i = 0; i < localStorage.length; i++) {
+      var k = localStorage.key(i);
+      if (!k) continue;
+      data.localStorage[k] = localStorage.getItem(k);
+    }
+    return data;
+  }
+
+  function apply
+ImportData(obj) {
 if (!obj || !obj.localStorage) return false;
 Object.keys(obj.localStorage).forEach(function (k) {
 localStorage.setItem(k, obj.localStorage[k]);
@@ -1254,18 +1272,21 @@ a.download = filename;
 a.click();
 setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
 }
-document.getElementById("a-export").onclick = function () {
-exportName.value = "retrobowl-save";
-exportBox.classList.add("show");
-};
-document.getElementById("export-cancel").onclick = function () { exportBox.classList.remove("show"); };
-document.getElementById("export-ok").onclick = function () {
-var filename = exportFileName(exportName.value);
-exportBox.classList.remove("show");
+on("a-export", "onclick", function () {
+if (exportName) exportName.value = "retrobowl-save";
+if (exportBox) exportBox.classList.add("show");
+});
+on("export-cancel", "onclick", function () { if (exportBox) exportBox.classList.remove("show"); });
+on("export-ok", "onclick", function () {
+var filename = exportFileName(exportName ? exportName.value : "retrobowl-save");
+if (exportBox) exportBox.classList.remove("show");
 downloadExport(filename);
-};
-document.getElementById("a-import").onclick = function () { document.getElementById("f-import").click(); };
-document.getElementById("f-import").onchange = function (e) {
+});
+on("a-import", "onclick", function () {
+var fi = $("f-import");
+if (fi) fi.click();
+});
+on("f-import", "onchange", function (e) {
 var f = e.target.files [0];
 if (!f) return;
 var r = new FileReader();
@@ -1287,25 +1308,25 @@ location.reload();
 };
 r.readAsText(f);
 e.target.value = "";
-};
-document.getElementById("a-reload").onclick = function () { location.reload(); };
+});
+on("a-reload", "onclick", function () { location.reload(); });
 window.addEventListener("keydown", function (e) {
-if (e.key === "Tab" && panel.classList.contains("open") && !isTypingBox(e.target)) e.preventDefault();
+if (e.key === "Tab" && panel && panel.classList.contains("open") && !isTypingBox(e.target)) e.preventDefault();
 if (e.key === "/" && document.activeElement.tagName !== "INPUT" && document.activeElement.tagName !== "TEXTAREA") {
 e.preventDefault();
 cycleSlashUI();
 }
 });
 syncValues();
-var alertBox = document.getElementById("jax-alert");
-if (!localStorage.getItem("jax_starter_prompted")) {
+var alertBox = $("jax-alert");
+if (alertBox && !localStorage.getItem("jax_starter_prompted")) {
 alertBox.classList.add("show");
 }
-document.getElementById("alert-no").onclick = function () {
+on("alert-no", "onclick", function () {
 localStorage.setItem("jax_starter_prompted", "1");
-alertBox.classList.remove("show");
-};
-document.getElementById("alert-yes").onclick = function () {
+if (alertBox) alertBox.classList.remove("show");
+});
+on("alert-yes", "onclick", function () {
 localStorage.setItem("jax_starter_prompted", "1");
 fetch("saves/starter.json")
 .then(function (r) { return r.json(); })
@@ -1319,7 +1340,7 @@ location.reload();
 })
 .catch(function () {
 alert("Could not load starter save.");
-alertBox.classList.remove("show");
+if (alertBox) alertBox.classList.remove("show");
 });
-};
+});
 })();
