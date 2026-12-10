@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -8,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Retro Bowl Modded</title>
 <link rel="icon" type="image/jpeg" href="img/icon.jpg">
-<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<link href="https://googleapis.com" rel="stylesheet">
 <style>
 html,body{margin:0;padding:0;background:#000;border:0;overflow:hidden}
 canvas{image-rendering:optimizeSpeed;image-rendering:pixelated;touch-action:none;-ms-touch-action:none;margin:0;padding:0;border:0}
@@ -51,34 +50,60 @@ div.gm4html5_div_class{margin:0;padding:0;border:0}
 #jax-body::-webkit-scrollbar{display:none}
 #jax-foot{padding:12px 16px 14px;border-top:2px solid rgba(255,255,255,.35);flex-shrink:0;text-align:center}
 #jax-foot a{font-family:"Press Start 2P",monospace;font-size:10px;color:#fff;text-decoration:underline}
-.sec{margin:0 0 18px;padding:12px 10px 4px;border:2px solid rgba(255,255,255,.35);border-radius:6px}
-.sec label{display:block;margin:0 0 8px;font-size:11px;color:#fff;letter-spacing:.3px}
+.sec{margin:0 0 18px;padding:12px 10px 8px;border:2px solid rgba(255,255,255,.35);border-radius:6px}
+.sec label{display:block;margin:0 0 8px;font-size:10px;color:#fff;letter-spacing:.3px;line-height:1.4}
+.sub-lbl{display:block;margin:10px 0 6px;font-size:9px;color:#fff;letter-spacing:.3px}
+.hint-txt{font-size:7px;line-height:1.5;color:rgba(255,255,255,.85);margin:6px 0}
 .mod-category{margin:0 0 18px;padding:12px 10px 4px;border:2px solid rgba(255,255,255,.35);border-radius:6px}
 .mod-category>h2{margin:0 0 10px;font-size:10px;color:#fff;letter-spacing:.4px}
 .mod-toggle{display:flex;align-items:center;gap:9px;margin:0 0 10px;font-size:9px;line-height:1.45;cursor:pointer}
 .mod-toggle input{width:16px;height:16px;flex-shrink:0;accent-color:#fff}
 .line{display:flex;gap:6px;align-items:center;margin-bottom:6px}
-.line input{
-  flex:1;min-width:0;font-family:"Press Start 2P",monospace;font-size:11px;color:#fff;
-  background:#163db0;border:2px solid #fff;border-radius:6px;padding:11px 9px;outline:none;
-  user-select:text;-webkit-user-select:text
+.line input,.line select,.full-input{
+  flex:1;min-width:0;font-family:"Press Start 2P",monospace;font-size:10px;color:#fff;
+  background:#163db0;border:2px solid #fff;border-radius:6px;padding:10px 8px;outline:none;
+  user-select:text;-webkit-user-select:text;box-sizing:border-box
 }
+.full-input{width:100%;margin-bottom:8px}
+.line select option{background:#163db0;color:#fff}
 .sq{
-  width:36px;height:36px;flex-shrink:0;font-family:"Press Start 2P",monospace;font-size:13px;color:#fff;
+  width:36px;height:36px;flex-shrink:0;font-family:"Press Start 2P",monospace;font-size:12px;color:#fff;
   background:#163db0;border:2px solid #fff;border-radius:6px;cursor:pointer;padding:0;line-height:22px
 }
 .sq:active{background:#0f2f8f}
 .quick{display:flex;gap:6px;margin-top:6px}
 .quick button,.fullbtn{
-  flex:1;font-family:"Press Start 2P",monospace;font-size:10px;color:#fff;
-  background:#163db0;border:2px solid #fff;border-radius:6px;padding:11px 4px;cursor:pointer
+  flex:1;font-family:"Press Start 2P",monospace;font-size:9px;color:#fff;
+  background:#163db0;border:2px solid #fff;border-radius:6px;padding:11px 4px;cursor:pointer;line-height:1.3
 }
-.fullbtn{width:100%;margin-top:4px}
+.fullbtn{width:100%;margin-top:6px}
 .quick button:active,.fullbtn:active{background:#0f2f8f}
 .two{display:flex;gap:6px;margin-top:6px}
-.two button{
-  flex:1;font-family:"Press Start 2P",monospace;font-size:10px;color:#fff;
-  background:#163db0;border:2px solid #fff;border-radius:6px;padding:11px 4px;cursor:pointer
+.two button,.two input{
+  flex:1;min-width:0;font-family:"Press Start 2P",monospace;font-size:9px;color:#fff;
+  background:#163db0;border:2px solid #fff;border-radius:6px;padding:10px 6px;box-sizing:border-box
+}
+.two button{cursor:pointer}
+.kit-tabs{display:flex;gap:4px;margin:8px 0 10px}
+.kit-tab{
+  flex:1;font-family:"Press Start 2P",monospace;font-size:8px;color:#fff;
+  background:#163db0;border:2px solid #fff;border-radius:5px;padding:8px 2px;cursor:pointer
+}
+.kit-tab.active{background:#fff;color:#1a4fd6}
+.color-row{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.color-row span{width:76px;font-size:8px;flex-shrink:0}
+.color-row input[type="color"]{
+  width:54px;height:32px;padding:2px;background:#163db0;border:2px solid #fff;
+  border-radius:5px;cursor:pointer;flex-shrink:0
+}
+.color-row input[type="text"]{
+  flex:1;min-width:0;font-family:"Press Start 2P",monospace;font-size:9px;color:#fff;
+  background:#163db0;border:2px solid #fff;border-radius:5px;padding:8px 6px;outline:none
+}
+.grid-3{display:flex;gap:6px;margin-bottom:6px}
+.grid-3 input{
+  flex:1;min-width:0;font-family:"Press Start 2P",monospace;font-size:10px;color:#fff;
+  background:#163db0;border:2px solid #fff;border-radius:6px;padding:10px 6px;text-align:center;outline:none
 }
 #jax-panel button,#jax-panel label{user-select:text;-webkit-user-select:text}
 @media (max-width:520px){
@@ -127,7 +152,6 @@ div.gm4html5_div_class{margin:0;padding:0;border:0}
     <div class="mod-category">
       <h2>GAMEPLAY CHEATS</h2>
       <label class="mod-toggle"><input type="checkbox" data-mod="fieldGoalAimbot" tabindex="-1">FIELD GOAL AIMBOT</label>
-      <label class="mod-toggle"><input type="checkbox" data-mod="longFieldGoal" tabindex="-1">70+ YARD FIELD GOAL</label>
       <label class="mod-toggle"><input type="checkbox" data-mod="noTackles" tabindex="-1">NO TACKLES</label>
       <label class="mod-toggle"><input type="checkbox" data-mod="noInterceptions" tabindex="-1">NO INTERCEPTIONS</label>
     </div>
@@ -218,6 +242,172 @@ div.gm4html5_div_class{margin:0;padding:0;border:0}
       </div>
       <button class="fullbtn" type="button" id="a-fac" tabindex="-1">APPLY</button>
     </div>
+
+    <!-- TEAM EDITOR SECTION -->
+    <div class="sec">
+      <label>TEAM EDITOR</label>
+      <div class="line">
+        <select id="te-select" tabindex="-1"></select>
+      </div>
+      <button class="fullbtn" type="button" id="te-load-mine" tabindex="-1">LOAD MY TEAM</button>
+
+      <span class="sub-lbl">TEAM NAME</span>
+      <input class="full-input" id="te-name" type="text" value="Buffalo">
+
+      <span class="sub-lbl">SHORT NAME (TLA)</span>
+      <input class="full-input" id="te-tla" type="text" maxlength="4" value="BUF">
+
+      <span class="sub-lbl">KIT</span>
+      <div class="kit-tabs">
+        <button type="button" class="kit-tab active" data-kit="0" tabindex="-1">HOME</button>
+        <button type="button" class="kit-tab" data-kit="1" tabindex="-1">AWAY</button>
+        <button type="button" class="kit-tab" data-kit="2" tabindex="-1">ALT</button>
+        <button type="button" class="kit-tab" data-kit="3" tabindex="-1">RUSH</button>
+      </div>
+
+      <div class="color-row"><span>HELMET</span><input type="color" id="kc-helmet-p" value="#ffffff"><input type="text" id="kc-helmet-t" value="#ffffff"></div>
+      <div class="color-row"><span>LOGO</span><input type="color" id="kc-logo-p" value="#003087"><input type="text" id="kc-logo-t" value="#003087"></div>
+      <div class="color-row"><span>SHIRT</span><input type="color" id="kc-shirt-p" value="#003087"><input type="text" id="kc-shirt-t" value="#003087"></div>
+      <div class="color-row"><span>SLEEVE</span><input type="color" id="kc-sleeve-p" value="#c60c30"><input type="text" id="kc-sleeve-t" value="#c60c30"></div>
+      <div class="color-row"><span>PANTS</span><input type="color" id="kc-pants-p" value="#ffffff"><input type="text" id="kc-pants-t" value="#ffffff"></div>
+      <div class="color-row"><span>STRIPE</span><input type="color" id="kc-stripe-p" value="#c60c30"><input type="text" id="kc-stripe-t" value="#c60c30"></div>
+      <div class="color-row"><span>SOCKS1</span><input type="color" id="kc-socks1-p" value="#003087"><input type="text" id="kc-socks1-t" value="#003087"></div>
+      <div class="color-row"><span>SOCKS2</span><input type="color" id="kc-socks2-p" value="#003087"><input type="text" id="kc-socks2-t" value="#003087"></div>
+
+      <span class="sub-lbl">ENDZONE / STADIUM</span>
+      <div class="color-row"><span>ENDZONE</span><input type="color" id="te-endzone-p" value="#0202d9"><input type="text" id="te-endzone-t" value="#0202d9"></div>
+
+      <div class="two">
+        <div>
+          <span class="sub-lbl">ROOF</span>
+          <div class="line"><input id="te-roof" type="text" value="0" inputmode="numeric"><button class="sq" type="button" id="te-roof-tgl" tabindex="-1">&#8644;</button></div>
+        </div>
+        <div>
+          <span class="sub-lbl">HELMET STYLE</span>
+          <div class="line"><input id="te-hstyle" type="text" value="0" inputmode="numeric"><button class="sq" type="button" id="te-hstyle-tgl" tabindex="-1">&#8644;</button></div>
+        </div>
+      </div>
+
+      <div class="two">
+        <div>
+          <span class="sub-lbl">RAIN</span>
+          <input class="full-input" id="te-rain" type="text" value="40" inputmode="numeric">
+        </div>
+        <div>
+          <span class="sub-lbl">SNOW</span>
+          <input class="full-input" id="te-snow" type="text" value="39" inputmode="numeric">
+        </div>
+      </div>
+
+      <button class="fullbtn" type="button" id="te-copy-kits" tabindex="-1">COPY THIS KIT TO ALL KITS</button>
+
+      <span class="sub-lbl">CONFERENCE (0=AFC / 1=NFC)</span>
+      <div class="line">
+        <input id="te-conf" type="text" value="0" inputmode="numeric">
+        <button class="sq" type="button" id="te-conf-tgl" tabindex="-1">&#8644;</button>
+      </div>
+
+      <span class="sub-lbl">DIVISION (0-3)</span>
+      <div class="line">
+        <input id="te-div" type="text" value="0" inputmode="numeric">
+        <button class="sq" type="button" id="te-div-plus" tabindex="-1">+</button>
+        <button class="sq" type="button" id="te-div-minus" tabindex="-1">-</button>
+      </div>
+
+      <span class="sub-lbl">OFFENSE / DEFENSE</span>
+      <div class="two">
+        <input id="te-off" type="text" value="5" inputmode="numeric">
+        <input id="te-def" type="text" value="5" inputmode="numeric">
+      </div>
+
+      <span class="sub-lbl">WINS / LOSSES / TIES</span>
+      <div class="grid-3">
+        <input id="te-wins" type="text" value="0" inputmode="numeric">
+        <input id="te-losses" type="text" value="0" inputmode="numeric">
+        <input id="te-ties" type="text" value="0" inputmode="numeric">
+      </div>
+
+      <button class="fullbtn" type="button" id="te-apply" tabindex="-1">APPLY TEAM</button>
+
+      <span class="sub-lbl">NAME PRESET</span>
+      <div class="line">
+        <select id="te-preset" tabindex="-1">
+          <option value="classic">CLASSIC CITIES</option>
+          <option value="highschool">HIGH SCHOOL</option>
+          <option value="college">COLLEGE</option>
+          <option value="animals">ANIMALS</option>
+          <option value="weather">WEATHER / NATURE</option>
+          <option value="metro">METRO CODES</option>
+          <option value="retro">RETRO NICKNAMES</option>
+        </select>
+      </div>
+      <button class="fullbtn" type="button" id="te-rand-one" tabindex="-1">RANDOMIZE THIS TEAM</button>
+      <button class="fullbtn" type="button" id="te-rand-all" tabindex="-1">RANDOMIZE ALL TEAMS</button>
+      <button class="fullbtn" type="button" id="te-rand-names" tabindex="-1">RANDOMIZE ALL NAMES ONLY</button>
+      <button class="fullbtn" type="button" id="te-reload-data" tabindex="-1">RELOAD TEAM DATA</button>
+    </div>
+
+    <!-- CONFERENCE & DIVISION NAMES SECTION -->
+    <div class="sec">
+      <label>CONFERENCE &amp; DIVISION NAMES</label>
+      <span class="sub-lbl">CONF 1 (AFC)</span>
+      <input class="full-input" id="cd-conf0" type="text" value="AFC">
+      <span class="sub-lbl">CONF 2 (NFC)</span>
+      <input class="full-input" id="cd-conf1" type="text" value="NFC">
+
+      <span class="sub-lbl">DIVISIONS (CONF 1)</span>
+      <div class="two">
+        <input id="cd-d0" type="text" value="East">
+        <input id="cd-d1" type="text" value="West">
+      </div>
+      <div class="two">
+        <input id="cd-d2" type="text" value="North">
+        <input id="cd-d3" type="text" value="South">
+      </div>
+
+      <span class="sub-lbl">DIVISIONS (CONF 2)</span>
+      <div class="two">
+        <input id="cd-d4" type="text" value="East">
+        <input id="cd-d5" type="text" value="West">
+      </div>
+      <div class="two">
+        <input id="cd-d6" type="text" value="North">
+        <input id="cd-d7" type="text" value="South">
+      </div>
+      <button class="fullbtn" type="button" id="cd-apply" tabindex="-1">APPLY NAMES</button>
+    </div>
+
+    <!-- SEASON / PLAYOFFS SECTION -->
+    <div class="sec">
+      <label>SEASON / PLAYOFFS</label>
+      <span class="sub-lbl">WEEK / STAGE / PLAYOFFS</span>
+      <div class="grid-3">
+        <input id="sp-week" type="text" value="1" inputmode="numeric">
+        <input id="sp-stage" type="text" value="1" inputmode="numeric">
+        <input id="sp-playoffs" type="text" value="0" inputmode="numeric">
+      </div>
+
+      <span class="sub-lbl">PRESEASON WEEKS (0-4)</span>
+      <div class="line">
+        <input id="sp-pre" type="text" value="0" inputmode="numeric">
+        <button class="sq" type="button" id="sp-pre-plus" tabindex="-1">+</button>
+        <button class="sq" type="button" id="sp-pre-minus" tabindex="-1">-</button>
+      </div>
+      <p class="hint-txt">Early weeks show as PS 1, PS 2... instead of Wk. 0 = off.</p>
+
+      <div class="two">
+        <button type="button" id="sp-apply-wk" tabindex="-1">APPLY WEEK</button>
+        <button type="button" id="sp-wk-plus" tabindex="-1">WEEK +1</button>
+      </div>
+      <button class="fullbtn" type="button" id="sp-reset" tabindex="-1">RESET SEASON (WK 1)</button>
+      <button class="fullbtn" type="button" id="sp-force-po" tabindex="-1">FORCE PLAYOFFS (WK 19)</button>
+      <button class="fullbtn" type="button" id="sp-fix-wc" tabindex="-1">FIX WILD CARD / PLAYOFFS</button>
+      <button class="fullbtn" type="button" id="sp-bal-conf" tabindex="-1">BALANCE CONFERENCES</button>
+      <button class="fullbtn" type="button" id="sp-recreate-po" tabindex="-1">RECREATE PLAYOFF FIXTURES</button>
+      <button class="fullbtn" type="button" id="sp-finish-reg" tabindex="-1">FINISH REGULAR SEASON</button>
+      <p class="hint-txt">Wild Card needs 16 teams per conference and 4 per division. FIX WILD CARD balances confs, jumps to week 19, and rebuilds playoff fixtures. Conference A = conf 0, Conference B = conf 1.</p>
+    </div>
+
     <div class="two">
       <button type="button" id="a-export" tabindex="-1">EXPORT DATA</button>
       <button type="button" id="a-import" tabindex="-1">IMPORT DATA</button>
@@ -226,7 +416,7 @@ div.gm4html5_div_class{margin:0;padding:0;border:0}
     <button class="fullbtn" type="button" id="a-reload" tabindex="-1" style="margin-top:8px">RELOAD GAME</button>
   </div>
   <div id="jax-foot">
-    <a href="https://github.com/jaxsonbunch/retro-bowl-modded" target="_blank" rel="noopener noreferrer" tabindex="-1">VIEW SOURCE CODE</a>
+    <a href="https://github.com" target="_blank" rel="noopener noreferrer" tabindex="-1">VIEW SOURCE CODE</a>
   </div>
 </div>
 
